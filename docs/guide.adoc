@@ -312,6 +312,48 @@ To do the same in the Settings window:
 
 To match by app name, window title or workspace, see <<on-window-detected-callback>>.
 
+[#restore-apps-after-logout]
+=== Put apps back after a logout or a restart of the Mac
+
+A restart of AeroSpork keeps every window where it was. A logout or a restart of the Mac does not:
+macOS gives each window a new ID, so AeroSpork no longer knows it and places it by where it is on
+the screen. See <<workspace-memory>>. Write down where your apps belong, and AeroSpork puts them
+there after each login:
+
+. Make AeroSpork start at login: in the General pane of the Settings window, turn on "Start AeroSpork
+  at login", or set `start-at-login = true`.
+. Pin each workspace that belongs on a monitor, so that the workspace goes back to it. See
+  <<pin-a-workspace-to-a-monitor>>.
+. Write a window rule for each app that has a home:
++
+[source,toml]
+----
+[on-window]
+'com.apple.mail' = 'move-node-to-workspace 3'
+'com.tinyspeck.slackmacgap' = 'move-node-to-workspace 4'
+'com.apple.Music' = 'move-node-to-monitor secondary'
+----
+
+These rules run on each window that AeroSpork does not know yet: after a login, the windows that are
+open when AeroSpork starts, and each window that an app opens later. On a restart of AeroSpork alone
+they do not run again, so a window that you moved by hand stays where you put it.
+
+For a rule that you want only at login, and not for a window that you open later, add
+`if.during-aerospork-startup = true`. In the Window Rules pane, set "Startup timing" to Startup. Such
+a rule runs only on the windows that are open when AeroSpork starts, and it runs on each start, so
+it also moves a window that AeroSpork remembers:
+
+[source,toml]
+----
+[[on-window-detected]]
+    if.app-id = 'com.google.Chrome'
+    if.during-aerospork-startup = true
+    run = 'move-node-to-workspace 2'
+----
+
+A rule puts a window on a workspace or a monitor. The split sizes and the order of the tiles from
+before the logout do not come back.
+
 [#sticky-windows]
 === Keep a window on every workspace
 
@@ -861,9 +903,10 @@ from the menu bar. A logout, a restart of the Mac, or a quit and relaunch of an 
 it, because macOS then gives the windows new IDs. AeroSpork does not guess. It places such a window
 by where the window is on the screen.
 
-To send the windows of an app to a specific place after the app restarts, write a
-<<on-window-detected-callback,window rule>>. A window rule does not run again on a window that
-AeroSpork remembers, unless the rule has `if.during-aerospork-startup = true`.
+To send the windows of an app to a specific place after the app restarts, or after a logout, write a
+<<on-window-detected-callback,window rule>>. <<restore-apps-after-logout>> has the steps. A window
+rule does not run again on a window that AeroSpork remembers, unless the rule has
+`if.during-aerospork-startup = true`.
 
 AeroSpork keeps this memory in `~/Library/Caches/com.wbs.aerospork/workspace-memory.json`, which
 only your user account can read. If you delete the file, you lose one restart's worth of placement
