@@ -110,7 +110,7 @@ change `Package.swift`, run `swift package update <name>`, and commit the new `P
 1. `generate.sh --all`. The script records `git status` before this step and compares it right after.
    If the tree changed, the generated files are out of date: commit what `generate.sh` wrote. Local
    work and untracked files do not fail it.
-2. `swiftformat --lint`, `swiftlint lint`, `shellcheck -S warning ./*.sh script/*.sh`,
+2. `swiftformat --lint`, `swiftlint lint`, `shellcheck -S warning ./*.sh script/*.sh script/git-hooks/*`,
    `py_compile` of `script/*.py`, and the self-check of `script/release-notes-html.py`. None of them
    rewrites a file.
 3. `build-debug.sh`, then a count of build warnings, which never fails the run.
