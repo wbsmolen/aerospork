@@ -7,8 +7,33 @@ public let unixUserName = NSUserName()
 /// What the CLI and the server each report as their version, so a mismatch warning compares like with like.
 public let aeroSporkVersionAndHash = "\(aeroSporkAppVersion) \(gitHash)"
 
-/// The socket the server of the build with `appId` listens on, and the CLI of that build connects to.
-public func cliSocketPath(appId: String) -> String { "/tmp/\(appId)-\(unixUserName).sock" }
+/// The sockets the server of the build with `appId` listens on, in the order its CLI tries them.
+///
+/// First the per-user temporary directory (`/var/folders/…/T/`), which only this account can write,
+/// so no other account can take the name first. Then the old `/tmp` path, which any account can
+/// take: the server still listens there, so scripts that name it keep working, and the CLI falls back
+/// to it to reach an older server. Both ends check the peer with `getpeereid` either way.
+public func cliSocketPaths(appId: String) -> [String] {
+    let legacy = legacyCliSocketPath(appId: appId)
+    guard let dir = privateTemporaryDirectory() else { return [legacy] }
+    let path = dir + appId + ".sock"
+    return path.utf8.count < unixSocketPathCapacity ? [path, legacy] : [legacy]
+}
+
+public func legacyCliSocketPath(appId: String) -> String { "/tmp/\(appId)-\(unixUserName).sock" }
+
+/// `confstr(_CS_DARWIN_USER_TEMP_DIR)`, with a trailing slash, when this account owns it and nobody
+/// else can write to it. Every process of one account gets the same answer, `TMPDIR` or not.
+func privateTemporaryDirectory() -> String? {
+    let size = confstr(_CS_DARWIN_USER_TEMP_DIR, nil, 0)
+    guard size > 0 else { return nil }
+    var buffer = [CChar](repeating: 0, count: size)
+    guard confstr(_CS_DARWIN_USER_TEMP_DIR, &buffer, size) == size else { return nil }
+    let dir = String(cString: buffer)
+    var info = stat()
+    guard !dir.isEmpty, stat(dir, &info) == 0, info.st_uid == geteuid(), info.st_mode & 0o022 == 0 else { return nil }
+    return dir.hasSuffix("/") ? dir : dir + "/"
+}
 
 public let mainModeId = "main"
 

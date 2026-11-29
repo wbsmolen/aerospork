@@ -136,7 +136,8 @@ $manpages
 
   # Everything the app writes outside its own bundle. Both casks install the same release
   # \`AeroSpork.app\`, so both carry bundle id com.wbs.aerospork and these paths are correct for
-  # either. Not listed: the CLI socket in /tmp, which is recreated every launch, and the
+  # either. Not listed: the CLI sockets, in the per-user temporary directory and in /tmp, which are
+  # recreated every launch and which macOS clears, and the
   # SMAppService login item, which macOS drops with the app.
   #
   # \`~/.config/aerospork\` is the XDG config location with XDG_CONFIG_HOME unset. A user who has

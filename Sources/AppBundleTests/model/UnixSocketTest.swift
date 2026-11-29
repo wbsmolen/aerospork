@@ -132,6 +132,53 @@ final class UnixSocketTest: XCTestCase {
         accepted.close()
     }
 
+    /// In /tmp another account can create the path first, and then the server can neither remove nor
+    /// bind it. The per-user temporary directory is writable by this account alone.
+    func testTheSocketIsWhereNoOtherAccountCanWrite() throws {
+        let paths = cliSocketPaths(appId: "com.wbs.aerospork.debug")
+        assertEquals(paths.count, 2)
+        let primary = try XCTUnwrap(paths.first)
+        XCTAssertFalse(primary.hasPrefix("/tmp/") || primary.hasPrefix("/private/tmp/"), primary)
+        XCTAssertLessThan(primary.utf8.count, unixSocketPathCapacity, "too long for sun_path")
+        var info = stat()
+        assertEquals(stat((primary as NSString).deletingLastPathComponent, &info), 0)
+        assertEquals(info.st_uid, geteuid())
+        assertEquals(info.st_mode & 0o077, 0, additionalMsg: "the directory is open to other accounts")
+        // Both ends call the same function, so they agree as long as it answers the same each time.
+        assertEquals(cliSocketPaths(appId: "com.wbs.aerospork.debug"), paths)
+        assertEquals(paths.last, legacyCliSocketPath(appId: "com.wbs.aerospork.debug"))
+    }
+
+    /// An older server listens only on the old path. A CLI that tried only the new one would report it
+    /// as not running.
+    func testTheCliFallsBackToTheOldPathWhenTheNewOneIsAbsent() throws {
+        let dir = NSTemporaryDirectory()
+        let missing = dir + "aerospork-test-missing-\(getpid()).sock"
+        let old = dir + "aerospork-test-old-\(getpid())-\(UInt32.random(in: 0 ... .max)).sock"
+        let listener = try XCTUnwrap(UnixSocketListener.bind(to: old))
+        defer { listener.close(); unlink(old) }
+        let client = try XCTUnwrap(UnixSocketConnection.connect(toFirstOf: [missing, old]))
+        client.close()
+        assertNil(UnixSocketConnection.connect(toFirstOf: [missing, old], peerUid: geteuid() + 1))
+    }
+
+    /// Scripts that name the old path keep working: the server listens on both.
+    func testTheServerListensOnEveryPathItIsGiven() async throws {
+        let dir = NSTemporaryDirectory()
+        let paths = (0 ..< 2).map { dir + "aerospork-test-\(getpid())-\($0)-\(UInt32.random(in: 0 ... .max)).sock" }
+        defer { paths.forEach { unlink($0) } }
+        startUnixSocketServer(socketFiles: paths)
+        for path in paths {
+            var client: UnixSocketConnection? = nil
+            for _ in 0 ..< 100 where client == nil {
+                client = UnixSocketConnection.connect(to: path)
+                if client == nil { try await Task.sleep(for: .milliseconds(10)) }
+            }
+            XCTAssertNotNil(client, "nothing listens on \(path)")
+            client?.close()
+        }
+    }
+
     func testAcceptBackoffRetriesOnceAtOnceThenPauses() {
         assertNil(acceptBackoff(consecutiveFailures: 1)) // EINTR, or one peer run by another user
         assertEquals(acceptBackoff(consecutiveFailures: 2), .milliseconds(100))

@@ -94,9 +94,9 @@ enum WorkspaceMemory {
         if let fileUrlOverride { return fileUrlOverride }
         // `~/Library/Caches`, not `/tmp`.
         //
-        // The CLI socket lives in /tmp because it is a rendezvous point two processes have to agree
-        // on, and its security comes from filesystem permissions on a socket. This file is
-        // different in kind: it is read at startup and acted on, so a planted one in a
+        // The CLI socket is a rendezvous point two processes have to agree on, and its security
+        // comes from `getpeereid` and filesystem permissions on a socket. This file is different in
+        // kind: it is read at startup and acted on, so a planted one in a
         // world-writable directory decides where another user's windows go. Caches is per-user,
         // still disposable, and still not the config.
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
