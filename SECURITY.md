@@ -30,11 +30,14 @@ serious, and the config file is the most likely route:
   AeroSpork prints each control character in them as U+FFFD, so a title cannot send an escape
   sequence to your terminal or add a line to a script's input. `--json` and `subscribe` escape them
   as JSON.
-- The IPC socket is `AF_UNIX` at `/tmp/<bundle-id>-<user>.sock`, so it is reachable by any process
-  running as the same user. Both ends check with `getpeereid` that the other runs as the same user
-  and hang up if it does not. There is no other authentication, and the app runs the commands that
-  arrive on it. This is the same trust model as the config file: same-user processes are already
-  trusted.
+- The IPC socket is `AF_UNIX` in the per-user temporary directory
+  (`$(getconf DARWIN_USER_TEMP_DIR)<bundle-id>.sock`), which only your account can write. For scripts
+  that name it, the app also listens on the old path, `/tmp/<bundle-id>-<user>.sock`. Another account
+  can create that path first and stop the app from listening there, but it cannot impersonate either
+  end. Any process running as the same user can reach the socket. Both ends check with `getpeereid`
+  that the other runs as the same user and hang up if it does not. There is no other authentication,
+  and the app runs the commands that arrive on it, at most 64 connections at once. This is the same
+  trust model as the config file: same-user processes are already trusted.
 - AeroSpork remembers window placement across a restart in
   `~/Library/Caches/<bundle-id>/workspace-memory.json`, mode `0600`. It reads that file at startup
   and acts on it. A same-user process can edit the file and move windows to a workspace you did not
