@@ -38,8 +38,10 @@ Homebrew's completions: https://docs.brew.sh/Shell-Completion
   The other zip, `AeroSpork-<version>.zip`, is the update archive. It holds only the app.
 . Open the zip. Finder unpacks it to a folder named `aerospork-v<version>`.
 . Move `AeroSpork.app` from that folder to `/Applications`.
-. Optional: to use the CLI, link it onto your `PATH`.
-  `/usr/local/bin` belongs to root, and a new Apple silicon Mac does not have it, so use `sudo`:
+. Optional: to use the CLI, link it onto your `PATH`. Open Settings > General, and click Install
+  next to Command-line tool. macOS asks for an administrator password. To make the link by hand
+  instead: `/usr/local/bin` belongs to root, and a new Apple silicon Mac does not have it, so use
+  `sudo`:
 +
 [source,bash]
 ----
