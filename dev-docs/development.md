@@ -59,6 +59,12 @@ Some scripts need tools that `install-dep.sh` does not install:
 `script/setup.sh` replaces `PATH` with `.deps/bin:/bin:/usr/bin` so that a build cannot use whatever
 else is installed. It links each tool in this table into `.deps/bin` when it finds the tool.
 
+`Package.resolved` pins the Swift packages, Sparkle and TOMLKit, to exact revisions. `generate.sh`
+copies it into `aerospork.xcodeproj`, because Xcode reads the pins of the workspace and not those of
+the local package. `build-release.sh` builds the CLI and the app from those pins only, and fails if
+the checkouts under `.xcode-build/SourcePackages` are not the pinned revisions. To move a package,
+change `Package.swift`, run `swift package update <name>`, and commit the new `Package.resolved`.
+
 ## Scripts
 
 | Script | What it does | Output |

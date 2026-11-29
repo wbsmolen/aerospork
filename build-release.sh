@@ -70,7 +70,8 @@ EOF
 ./generate.sh --build-version "$build_version" --codesign-identity "$codesign_identity"
 
 generate-git-hash
-swift build -c release --arch arm64 --arch x86_64 --product aerospork # CLI
+# The CLI builds from Package.resolved and nothing newer, as the app does below.
+swift build -c release --arch arm64 --arch x86_64 --only-use-versions-from-resolved-file --product aerospork # CLI
 # SwiftPM moved the universal product out of .build/apple/Products/Release (it is
 # .build/out/Products/Release on Swift 6.x), so the old hardcoded path silently stopped existing and
 # the `cp` below died. Ask the toolchain where it put the binary instead of guessing.
@@ -86,12 +87,32 @@ xcodebuild -version
 # `aerospork` executable product in Package.swift. When it picks the package it builds a bare
 # Mach-O, reports "BUILD SUCCEEDED", and the next line fails on a missing AeroSpork.app -- after
 # the full universal build. Naming the project makes the choice deterministic.
+#
+# The two package flags make Xcode build the revisions in Package.resolved, which generate.sh copies
+# into the workspace, and fail rather than resolve anything else: a moved upstream tag would otherwise
+# put other code into a signed release.
 xcodebuild-pretty .release/xcodebuild.log clean build \
     -project aerospork.xcodeproj \
     -scheme aerospork \
     -destination "generic/platform=macOS" \
     -configuration "$xcode_configuration" \
-    -derivedDataPath .xcode-build
+    -derivedDataPath .xcode-build \
+    -onlyUsePackageVersionsFromResolvedFile \
+    -disableAutomaticPackageResolution
+
+# And check it, since a flag that stops working fails soft: every checkout Xcode built from must be
+# the revision Package.resolved pins.
+python3 - Package.resolved .xcode-build/SourcePackages/workspace-state.json <<'EOF'
+import json, sys
+pinned = {p["identity"]: p["state"]["revision"] for p in json.load(open(sys.argv[1]))["pins"]}
+built = {d["packageRef"]["identity"]: d["state"].get("checkoutState", {}).get("revision")
+         for d in json.load(open(sys.argv[2]))["object"]["dependencies"]}
+if built != pinned:
+    print("!!! The release built other package revisions than Package.resolved pins !!!", file=sys.stderr)
+    for name in sorted(n for n in set(pinned) | set(built) if pinned.get(n) != built.get(n)):
+        print(f"    {name}: pinned {pinned.get(name)}, built {built.get(name)}", file=sys.stderr)
+    sys.exit(1)
+EOF
 
 # -R, not -r: a framework's Versions/Current and top-level stubs are symlinks, and flattening
 # them into regular files makes codesign fail with "bundle format is ambiguous".

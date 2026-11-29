@@ -51,4 +51,19 @@ final class ReleaseFeedTest: XCTestCase {
         XCTAssertLessThan(compare.lowerBound, upload.lowerBound)
         XCTAssertLessThan(verify.lowerBound, upload.lowerBound)
     }
+
+    /// Xcode reads the pins of the workspace, not of the local package, and with no pins it resolves afresh,
+    /// so a moved upstream tag would put other code into a signed release with no error.
+    func testTheReleaseBuildsOnlyThePinnedPackageRevisions() throws {
+        XCTAssertTrue(try readRepoFile("generate.sh").contains(
+            "cp Package.resolved aerospork.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
+        ))
+        let script = try readRepoFile("build-release.sh")
+        let build = try XCTUnwrap(script.range(of: "xcodebuild-pretty .release/xcodebuild.log"))
+        let check = try XCTUnwrap(script.range(of: "SourcePackages/workspace-state.json"))
+        XCTAssertLessThan(build.lowerBound, check.lowerBound)
+        for flag in ["-onlyUsePackageVersionsFromResolvedFile", "-disableAutomaticPackageResolution", "--only-use-versions-from-resolved-file"] {
+            XCTAssertTrue(script.contains(flag), flag)
+        }
+    }
 }
