@@ -147,14 +147,13 @@ final class MacWindow: Window {
                     _ = setFocus(to: deadWindowFocus)
                     let successor = deadWindowFocus.windowOrNil?.windowId ?? 0
                     AppLog.session.notice("focus moved by window death: \(self.windowId, privacy: .public) (\(self.app.bundleId ?? "?", privacy: .public)) died on \(deadWindowWorkspace.name, privacy: .public), focus -> \(successor, privacy: .public)")
-                    // Guard against "Apple Reminders popup" bug: https://github.com/wbsmolen/aerospork/issues/201
+                    // Guard against the "Apple Reminders popup" bug
                     // -- which is about focus still being on the dead window's workspace. When macOS
                     // has already moved us to another workspace, `focus` is a window over there, often
                     // of the SAME app (cmd-W in Chrome keys Chrome's next window), and skipping the push
                     // on the pid alone left the keyboard on a window parked off screen.
                     if focus.workspace != deadWindowWorkspace || focus.windowOrNil?.app.pid != app.pid {
-                        // Force focus to fix macOS annoyance with focused apps without windows.
-                        //   https://github.com/wbsmolen/aerospork/issues/65
+                        // Force focus: otherwise macOS leaves the app focused with no window to type into.
                         deadWindowFocus.windowOrNil?.nativeFocus()
                     }
                 case .macosPopupWindowsContainer, .macosMinimizedWindowsContainer, .scratchpadContainer:
@@ -201,7 +200,7 @@ final class MacWindow: Window {
             guard let windowRect = needsRead ? try await getAxRect() : lastAppliedLayoutPhysicalRect else { return }
             prevUnhiddenProportionalPositionInsideWorkspaceRect = proportionalPosition(of: windowRect)
         }
-        // Zoom will jump off if you do one pixel offset https://github.com/wbsmolen/aerospork/issues/527
+        // Zoom moves its window when a one-pixel sliver of it is left on screen, so it gets none
         let sliver: CGFloat = macApp.isZoom ? 0 : 1
         macApp.hideAxWindow(windowId) { size in
             hideSpot(for: size, on: visibleRect, otherMonitors: otherMonitors, sliver: sliver)

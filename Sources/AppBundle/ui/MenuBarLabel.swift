@@ -38,7 +38,7 @@ struct MenuBarLabel: View {
             // Before the first refresh there is nothing to draw, and an empty label is an
             // *invisible* menu bar item -- the app looks like it failed to start.
             Image(systemName: "square.grid.2x2")
-        } else if #available(macOS 14, *) { // https://github.com/wbsmolen/aerospork/issues/1122
+        } else if #available(macOS 14, *) { // macOS 13 gets the plain text label below
             // Using scale: 1 results in a blurry image for unknown reasons
             if let cgImage = ImageRenderer(content: chips).cgImage {
                 Image(cgImage, scale: 2, label: Text(spokenText))
