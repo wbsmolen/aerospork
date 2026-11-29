@@ -174,6 +174,10 @@ names a case. Two techniques do most of the work:
 | The scratchpad (1.5.0) | `move-node-to-scratchpad`, `scratchpad`, `scratchpad`, quit, launch | Put away, the window is on no workspace. Shown, it floats on the focused workspace and has focus. The quit cleanup puts it on the main monitor, and after the launch it is in the scratchpad again. | `scratchpad` |
 | A panel comes back at another origin (1.5.1) | A panel shows workspace 7, focus is on another monitor. Remove the panel, add it back somewhere else with the same UUID. | The window on 7 is kept while the panel is away, and the panel shows 7 again. | `panel-return` |
 | The lock screen (1.5.1) | Two windows, lock the screen, close one of them while locked, unlock | Both stay while locked, the closed one goes, and the other is still there after the unlock. | `lock` |
+| The socket paths | A framed request through `$(getconf DARWIN_USER_TEMP_DIR)<bundle-id>.sock`, then through `/tmp/<bundle-id>-<user>.sock` | Both answer, and the per-user folder is mode 700. | `socket-paths` |
+| Verbose tracing with no restart | `log stream --level debug`, `debug-log on`, two switches, `debug-log off`, two switches | Debug records arrive while it is on and stop after `off`. | `debug-log` |
+| Window frames for scripts | A tiled window, a floating one, and one on a hidden workspace | `%{window-x}`, `%{window-y}`, `%{window-width}` and `%{window-height}` print the first two frames, and `null` for the third in `--json`. | `geometry` |
+| The layout event | `subscribe window-layout-changed`, then `layout floating` and `layout tiling` on a window | Each change sends `window-layout-changed`. | `layout-event` |
 
 Then do these passes by hand:
 

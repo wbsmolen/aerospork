@@ -6,7 +6,7 @@ set -u -o pipefail
 # shellcheck source=script/e2e/with-virtual-display.sh
 source ./script/e2e/with-virtual-display.sh # and lib.sh through it
 
-all_cases="declared-workspaces one-copy close-focus busy-app window-rule workspace-env settings-front subscribe sticky panel-return scratchpad"
+all_cases="declared-workspaces one-copy close-focus busy-app window-rule workspace-env settings-front subscribe sticky panel-return scratchpad socket-paths debug-log geometry layout-event"
 
 case_doc() {
     case "$1" in
@@ -21,6 +21,10 @@ case_doc() {
         sticky) echo 'a sticky window stays on its monitor when move-workspace-to-monitor moves its workspace (virtual panel)' ;;
         panel-return) echo 'a panel that leaves and comes back at another origin, same UUID, shows its workspace again' ;;
         scratchpad) echo 'put away, shown floating and focused, put back; the quit cleanup puts it on the main monitor' ;;
+        socket-paths) echo 'the CLI socket is in the per-user temporary directory, and the old /tmp path still answers' ;;
+        debug-log) echo 'debug-log on streams verbose records with no restart, and off stops them' ;;
+        geometry) echo 'window-x/y/width/height print a tiled and a floating frame, and nothing for a window not on screen' ;;
+        layout-event) echo 'subscribe sends window-layout-changed when a window floats and when it tiles again' ;;
         lock) echo 'behind the lock screen live windows stay and a closed one goes; you unlock by hand (--lock)' ;;
         *) return 1 ;;
     esac
@@ -366,6 +370,87 @@ case_scratchpad() {
     expect "the quit cleanup put it on the main monitor" wait_until 5 where_is "$w" main || return 1
     start_debug || return 1
     expect "after a restart it is still in the scratchpad" wait_until 15 scratchpad_shows "$w"
+}
+
+# A request in the socket's own framing, a 4-byte big-endian length and then JSON, so a path that the CLI
+# would not pick is still tried on its own.
+socket_answers() { # <path>
+    python3 -I -c '
+import json, socket, struct, sys
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(5)
+s.connect(sys.argv[1])
+body = json.dumps({"args": ["list-workspaces", "--focused"], "stdin": ""}).encode()
+s.sendall(struct.pack(">I", len(body)) + body)
+size = struct.unpack(">I", s.recv(4))[0]
+data = b""
+while len(data) < size:
+    data += s.recv(size - len(data))
+sys.exit(0 if json.loads(data).get("exitCode") == 0 else 1)
+' "$1"
+}
+case_socket_paths() {
+    local private legacy
+    private="$(getconf DARWIN_USER_TEMP_DIR)com.wbs.aerospork.debug.sock"
+    legacy="/tmp/com.wbs.aerospork.debug-$(id -un).sock"
+    expect "the socket is at $private" test -S "$private" || return 1
+    expect "only this account can reach its folder" test "$(stat -f %Lp "$(dirname "$private")")" = 700 || return 1
+    expect "a request through $private is answered" socket_answers "$private" || return 1
+    expect "a request through the old $legacy is answered" socket_answers "$legacy"
+}
+
+case_debug_log() {
+    local out="$e2e_dir/debug-log.out" ws
+    ws="$(aero list-workspaces --focused)" || return 1
+    /usr/bin/log stream --level debug --style compact --predicate 'subsystem == "com.wbs.aerospork.debug"' > "$out" 2>&1 &
+    local log_pid=$!
+    sleep 2
+    run debug-log on || { kill "$log_pid"; return 1; }
+    run workspace 4 && run workspace "$ws" || { kill "$log_pid"; return 1; }
+    sleep 2
+    run debug-log off
+    sleep 1
+    local before
+    before="$(wc -l < "$out")"
+    run workspace 4 && run workspace "$ws"
+    sleep 2
+    kill "$log_pid" 2> /dev/null
+    wait "$log_pid" 2> /dev/null
+    expect "debug records arrive while tracing is on" grep -q ' Db ' "$out" || return 1
+    expect "no debug record arrives after debug-log off" test -z "$(tail -n +$((before + 1)) "$out" | grep ' Db ')"
+}
+
+frame_of() { # <window id>: "x y width height", empty fields for a window that is not on screen
+    aero list-windows --all --json --format '%{window-id} %{window-x} %{window-y} %{window-width} %{window-height}' |
+        jq -r --argjson id "$1" '.[] | select(.["window-id"] == $id) | "\(.["window-x"]) \(.["window-y"]) \(.["window-width"]) \(.["window-height"])"'
+}
+is_frame() { [[ "$1" =~ ^-?[0-9]+\ -?[0-9]+\ [0-9]+\ [0-9]+$ ]] && test "$(cut -d' ' -f3 <<< "$1")" -gt 0; }
+case_geometry() {
+    local t f h ws
+    start_probe E2EProbe T F H || return 1
+    t="$(win_id T)" && f="$(win_id F)" && h="$(win_id H)" && ws="$(aero list-workspaces --focused)" || return 1
+    run move-node-to-workspace "$ws" --window-id "$t" && run move-node-to-workspace "$ws" --window-id "$f" &&
+        run layout floating --window-id "$f" && run move-node-to-workspace 9 --window-id "$h" || return 1
+    sleep 1
+    expect "the tiled window prints a frame ($(frame_of "$t"))" is_frame "$(frame_of "$t")" || return 1
+    expect "the floating window prints a frame ($(frame_of "$f"))" is_frame "$(frame_of "$f")" || return 1
+    expect "a window on a hidden workspace prints no frame ($(frame_of "$h"))" test "$(frame_of "$h")" = "null null null null"
+}
+
+case_layout_event() {
+    local out="$e2e_dir/layout-event.out" w ws
+    start_probe E2EProbe E || return 1
+    w="$(win_id E)" && ws="$(aero list-workspaces --focused)" || return 1
+    run move-node-to-workspace "$ws" --window-id "$w" || return 1
+    "$cli" subscribe window-layout-changed > "$out" 2> /dev/null 7>&- &
+    subscriber_pid=$!
+    expect "the stream starts with a snapshot" wait_until 5 first_event_is snapshot "$out" || return 1
+    run layout floating --window-id "$w" || return 1
+    expect "floating the window sends window-layout-changed" wait_until 5 has_event window-layout-changed "$out" || return 1
+    local count
+    count="$(events "$out" | grep -cx window-layout-changed)"
+    run layout tiling --window-id "$w" || return 1
+    expect "tiling it again sends another" wait_until 5 test "$(events "$out" | grep -cx window-layout-changed)" -gt "$count"
 }
 
 lock_checks() {
