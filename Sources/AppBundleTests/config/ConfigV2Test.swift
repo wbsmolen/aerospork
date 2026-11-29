@@ -90,6 +90,32 @@ final class ConfigV2Test: XCTestCase {
         )
     }
 
+    /// Named once, with both commands and the way out, not once per generated key of the pair.
+    func testAClashNamesBothWorkspacesAndTheWayOut() {
+        assertEquals(parseErrors("mod = 'alt'\nworkspaces = ['dev', 'docs']"), [
+            "mod: 'alt-d' is generated twice, for 'workspace dev' and 'workspace docs'. Rename the workspace, or give it a key of its own: { name = 'docs', key = '<key>' }",
+        ])
+        XCTAssertTrue(parseErrors("mod = 'alt'\nworkspaces = 'h'").first?.contains("'focus left' and 'workspace h'") == true)
+    }
+
+    /// The way out of a clash: a workspace reached by a key other than its initial.
+    func testAWorkspaceEntryNamesItsOwnKey() {
+        let config = parse("mod = 'alt'\nworkspaces = ['dev', { name = 'docs', key = 'o' }, '1-2']")
+        let main = bindings(config)
+        assertEquals(main["alt-d"], "workspace dev")
+        assertEquals(main["alt-o"], "workspace docs")
+        assertEquals(main["alt-shift-o"], "move-node-to-workspace docs")
+        assertEquals(main["alt-2"], "workspace 2")
+        XCTAssertTrue(config.persistentWorkspaces.isSuperset(of: ["dev", "docs", "1", "2"]))
+    }
+
+    func testAWorkspaceEntryNeedsANameAndOneKey() {
+        for entry in ["{ name = 'docs' }", "{ name = 'docs', key = 'alt-o' }", "{ name = '1-9', key = 'o' }", "{ name = 'next', key = 'n' }", "{ name = 'a', key = 'b', why = 1 }"] {
+            XCTAssertNotEqual(parseErrors("mod = 'alt'\nworkspaces = [\(entry)]"), [], entry)
+        }
+        XCTAssertNotEqual(parseErrors("persistent-workspaces = [{ name = 'docs', key = 'o' }]"), [], "persistent-workspaces generates no key")
+    }
+
     func testUnknownModifierIsReported() {
         assertEquals(parseErrors("mod = 'meta'"), ["mod: 'meta' is not a modifier. Use cmd, alt, ctrl or shift"])
     }

@@ -417,7 +417,7 @@ final class ConfigurationViewModel: ObservableObject {
         rawToml = text
         rawTomlIsTheFile = true
         // Both spellings declare workspaces the runtime keeps alive; see `Config.persistentWorkspaces`.
-        definedWorkspaces = workspaceNames(table, "workspaces") + workspaceNames(table, "persistent-workspaces")
+        definedWorkspaces = declaredWorkspaces(table).map(\.name) + workspaceNames(table, "persistent-workspaces")
         inheritedBindings = loadInheritedBindings(table)
         refreshUnregisteredHotkeys()
         markLoaded()
@@ -458,8 +458,13 @@ final class ConfigurationViewModel: ObservableObject {
         guard let table, isConfigV2(table), let mod = table["mod"]?.string else { return [] }
         // Same function the parser and the migration collapser use, so the tab cannot show a set of
         // generated bindings that differs from the set actually registered.
-        return generatedBindingsV2(mod: mod, workspaces: workspaceNames(table, "workspaces"))
+        return generatedBindingsV2(mod: mod, workspaces: declaredWorkspaces(table))
             .map { InheritedBinding(mode: mainModeId, key: $0.notation, command: $0.command, origin: .generated) }
+    }
+
+    private func declaredWorkspaces(_ table: TOMLTable?) -> [DeclaredWorkspace] {
+        var ignored: [TomlParseError] = []
+        return table?["workspaces"].map { parseDeclaredWorkspaces($0, .rootKey("workspaces"), &ignored) } ?? []
     }
 
     /// The parser's own reading, so the tab and the keyboard cannot disagree about which workspace keys
