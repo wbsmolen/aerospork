@@ -411,6 +411,30 @@ final class UISettingsTest: XCTestCase {
         XCTAssertEqual(parseGuidedWindowAction("move-node-to-workspace W").workspace, "W")
     }
 
+    /// Every other command a rule may run has a control, and composes in the order the parser
+    /// requires: the one move last.
+    func testGuidedWindowRuleActionsCoverEveryRuleCommand() {
+        let action = parseGuidedWindowAction("move-node-to-monitor secondary ; sticky on ; fullscreen on ; layout floating")
+        XCTAssertFalse(action.isCustom)
+        XCTAssertTrue(action.fullscreen)
+        XCTAssertTrue(action.sticky)
+        XCTAssertEqual(action.monitor, "secondary")
+        XCTAssertEqual(composeGuidedWindowAction(action), "layout floating ; fullscreen on ; sticky on ; move-node-to-monitor secondary")
+        assertEquals(parseErrors("[on-window]\n'com.example.app' = \(ConfigurationWriter.tomlArray(ConfigurationWriter.splitCommands(composeGuidedWindowAction(action))))"), [])
+
+        let scratchpad = parseGuidedWindowAction("move-node-to-scratchpad")
+        XCTAssertTrue(scratchpad.scratchpad)
+        XCTAssertFalse(scratchpad.isCustom)
+        XCTAssertEqual(composeGuidedWindowAction(scratchpad), "move-node-to-scratchpad")
+
+        // A toggle, a flag or a second move is not what the controls say, so it stays custom.
+        for command in ["fullscreen", "sticky", "fullscreen on --no-outer-gaps", "move-node-to-monitor --focus-follows-window next",
+                        "move-node-to-scratchpad ; move-node-to-monitor main", "move-node-to-monitor main ; move-node-to-workspace 2"]
+        {
+            XCTAssertTrue(parseGuidedWindowAction(command).isCustom, command)
+        }
+    }
+
     func testLinkedGapSettersUpdateEveryEdgeAndAvoidNoOpSaves() {
         let vm = ConfigurationViewModel()
         defer { vm.cancelPendingAutoSave() }

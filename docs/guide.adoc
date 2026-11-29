@@ -277,7 +277,8 @@ To do the same in the Settings window:
 . Open the Settings window, and select the Window Rules pane.
 . Click the add button below the list.
 . Click "Choose app…", and select the app.
-. Set what the rule does: the workspace to move the window to, or Float or Tile.
+. Set what the rule does: Float or Tile, fullscreen, sticky, and the workspace, monitor or
+  scratchpad to move the window to.
 
 To match by app name, window title or workspace, see <<on-window-detected-callback>>.
 
