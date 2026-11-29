@@ -17,7 +17,6 @@ final class ScalarKeyCoverageTest: XCTestCase {
         "workspace-to-monitor-force-assignment": "the Monitors pane",
         "on-window-detected": "the Window rules pane",
         "persistent-workspaces": "a set of names, the Workspaces pane",
-        "open-empty-workspaces-on-focused-monitor": "Raw TOML only: the General pane does not show it yet, and the writer keeps its line as it is",
         // The v2 spelling, desugared into the sections above.
         "keys": "v2 spelling of the bindings",
         "monitors": "v2 spelling of the monitor assignments",

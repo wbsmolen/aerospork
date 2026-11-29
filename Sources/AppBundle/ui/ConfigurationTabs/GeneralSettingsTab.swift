@@ -16,10 +16,11 @@ struct GeneralSettingsTab: View {
                 Toggle("Start AeroSpork at login", isOn: viewModel.binding(\.settings.general.startAtLogin))
                 Toggle("Automatically unhide macOS hidden apps", isOn: viewModel.binding(\.settings.general.automaticallyUnhideMacosHiddenApps))
                 Toggle("Move workspaces to assigned monitors on connect", isOn: viewModel.binding(\.settings.general.autoMoveWorkspacesOnMonitorConnect))
+                Toggle("Open empty workspaces on the focused monitor", isOn: viewModel.binding(\.settings.general.openEmptyWorkspacesOnFocusedMonitor))
             } header: {
                 SectionLabel("Startup & behaviour", "power")
             } footer: {
-                SettingsHint("Automatically unhiding macOS hidden apps undoes ⌘H so a hidden window keeps tiling. Moving workspaces on monitor connect puts each one back on the monitor you pinned it to; off, a workspace stays wherever it landed when that monitor disappeared.")
+                SettingsHint("Automatically unhiding macOS hidden apps undoes ⌘H so a hidden window keeps tiling. Moving workspaces on monitor connect puts each one back on the monitor you pinned it to; off, a workspace stays wherever it landed when that monitor disappeared. Opening empty workspaces on the focused monitor brings an empty, unpinned workspace to you, as i3 does; off, it opens on the monitor it last used.")
             }
 
             Section {
