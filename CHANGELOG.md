@@ -17,6 +17,62 @@ How to write this file. script/publish-release.sh reads the section of the versi
 
 ## Unreleased
 
+AeroSpork no longer quits on first launch: it waits in the menu bar for Accessibility access and starts by itself, and Settings can now change the modifier, the workspaces and more of what you used to edit in the config file.
+
+### Upgrade notes
+
+- If a script connects to the socket at `/tmp/<bundle-id>-<user>.sock` directly, it keeps working, but move it to `$(getconf DARWIN_USER_TEMP_DIR)<bundle-id>.sock`. The `aerospork` command finds either one.
+- If a script reads `%{window-title}` or another `--format` value in text output, a control character in it now prints as `�`.
+
+### Added
+
+#### Getting started
+
+- On first launch AeroSpork waits in the menu bar until you grant Accessibility access, then starts by itself. You no longer have to open it again.
+- When you have an AeroSpace config and no AeroSpork config, Settings offers to import it, renaming `AEROSPACE_*` variables and `aerospace` commands. The original file is not changed.
+- The default config binds the scratchpad (`alt-shift-minus` puts a window away, `alt-backtick` shows it), sticky windows (`alt-shift-s`) and `swap` (`alt-shift-enter`). The i3-like example adds a dropdown terminal.
+- For a zip install, Settings > General can install the `aerospork` command-line tool.
+
+#### Settings
+
+- The Keys pane changes `mod` and `workspaces`, with a live preview of the generated bindings and the fix for each error.
+- The Keys pane marks shortcuts that another app owns.
+- The Window Rules pane has guided controls for fullscreen, sticky, moving to a monitor and the scratchpad.
+- The Events pane edits `on-mode-changed`.
+- The Monitors pane warns when a monitor arrangement shows hidden windows on another monitor, and when "Displays have separate Spaces" is on.
+
+#### Config
+
+- A `workspaces` entry can name its own key, for example `{ name = 'docs', key = 'o' }`, so two workspaces that start with the same letter both get bindings.
+- New `open-empty-workspaces-on-focused-monitor`: an empty workspace opens on the focused monitor, as in i3. It is off by default.
+
+#### Scripting
+
+- `%{monitor-uuid}` prints a display's UUID, the key that pins a workspace to one DisplayLink panel.
+- `list-windows` can print a window's frame with `%{window-x}`, `%{window-y}`, `%{window-width}` and `%{window-height}`.
+- `list-windows --scratchpad` and `%{window-is-scratchpad}` show the scratchpad windows.
+- `subscribe` sends `window-layout-changed` when a window is tiled, floated or made sticky, or its container changes layout.
+- `aerospork debug-log on|off` switches verbose tracing without a restart.
+
+### Changed
+
+- `split` on a workspace with one window works when flatten normalization is on. Next to other windows its error says what to do instead.
+- An empty declared workspace keeps its monitor when AeroSpork restarts.
+
+### Fixed
+
+- A window that closes during a very slow command no longer leaves an empty tile.
+- Window-rule config errors link to the issue list instead of an unrelated issue.
+
+### Security
+
+- The CLI socket is in your account's temporary directory, so another account on the Mac can no longer switch the CLI off. The old `/tmp` path still works for scripts, and at most 64 CLI connections are served at once.
+- In text output, control characters in a window title or another `--format` value print as `�`, so a title cannot send escape sequences to your terminal or add lines to a script's input.
+- A config that AeroSpork creates is readable only by you.
+- The log no longer records the arguments or error text of a failed command in readable form.
+- Window-rule regexes read only the first 1024 characters of a title or app name, so a long title cannot stall window management.
+- Release builds use only the dependency versions pinned in the repository, and the Homebrew cask is hashed from the archive the build made.
+
 ## 1.5.1 (2026-11-27)
 
 Windows keep their places through the lock screen and through a monitor that drops out and comes back.

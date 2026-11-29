@@ -304,7 +304,7 @@ final class ConfigV2Test: XCTestCase {
     func testTheShippedDefaultTakesNoGeneratedKey() throws {
         let table = try TOMLTable(string: try String(contentsOf: defaultConfigUrl, encoding: .utf8))
         let mod = try XCTUnwrap(table["mod"]?.string)
-        let generated = Set(generatedBindingsV2(mod: mod, workspaces: (1 ... 9).map(String.init)).map(\.notation))
+        let generated = Set(generatedBindingsV2(mod: mod, workspaces: (1 ... 9).map { DeclaredWorkspace(name: String($0)) }).map(\.notation))
         let explicit = Set(try XCTUnwrap(table["keys"]?.table).keys.filter { table["keys"]?.table?[$0]?.table == nil })
         assertEquals(explicit.intersection(generated), [])
         XCTAssertTrue(explicit.contains("alt-backtick"), "\(explicit)")
