@@ -987,17 +987,19 @@ floating for all windows of the app:
 [#binding-does-nothing]
 === [[common-pitfall-keyboard-keys-handling]]A binding does nothing
 
-. Look in the `config` log for a record `Hotkey <key> not registered` (see <<capture-logs>>):
+. Open the Settings window, and select the Keys pane. A shortcut that another app owns has a
+  warning mark, and a line under the list counts them. The same fact is in the `config` log, as a
+  record `Hotkey <key> not registered` (see <<capture-logs>>):
 +
 [source,shell]
 ----
 log show --last 1h --predicate 'subsystem == "com.wbs.aerospork" AND category == "config"' --style compact
 ----
 +
-That record means that another app owns the key.
+The mark and the record mean that another app owns the key.
 . Quit or reconfigure the other app. Software that listens to global keys, such as skhd,
   Karabiner-Elements and Raycast, is the usual cause.
-. If there is no such record, check that your config loaded. See <<config-problem>>.
+. If there is no mark and no record, check that your config loaded. See <<config-problem>>.
 
 [#config-problem]
 === [[is-my-config-the-problem]]Is my config the problem?
@@ -1143,6 +1145,19 @@ Open an issue at https://github.com/wbsmolen/aerospork/issues/new?template=bug_r
 . The log from <<capture-logs>>, and the trace from <<verbose-tracing>> for a layout or focus
   problem.
 . The report from `~/Library/Logs/com.wbs.aerospork/`, if AeroSpork showed an internal error.
+. For a layout or focus problem, the state of AeroSpork right after it went wrong:
++
+[source,shell]
+----
+aerospork debug-windows --tree > tree.json
+----
++
+It holds each monitor and the workspace it shows, the tree of each workspace, each app, and the
+inconsistencies that AeroSpork found. It reads only AeroSpork's own state, so it answers even while an
+app does not.
+. For a window that floats when it should tile, or the other way round, a recording of what macOS
+  reports about it. Run `aerospork debug-windows`, focus the window or make it appear, and run
+  `aerospork debug-windows` again. See xref:commands.adoc#debug-windows[debug-windows].
 . For a problem with monitors or docking, the output of
   `aerospork list-monitors --format '%{monitor-id} %{monitor-name} %{monitor-fingerprint}'`. Remove
   the UUIDs if you do not want to publish them. They identify specific hardware.
