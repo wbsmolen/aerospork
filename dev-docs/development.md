@@ -69,6 +69,7 @@ else is installed. It links each tool in this table into `.deps/bin` when it fin
 | `run-debug.sh` | Builds only the app, then runs the bare binary `.debug/aerosporkApp` in the terminal. Arguments go to the binary. | — |
 | `run-cli.sh` | Builds only the CLI, then runs it. Arguments go to `aerospork`. | — |
 | `run-tests.sh` | The full check. See [What run-tests.sh checks](#what-run-testssh-checks). | — |
+| `run-e2e.sh` | The live e2e tier, on request only: a debug copy, throwaway windows, assertions on the CLI. `--list` prints the cases. See `dev-docs/testing.md`, "The live e2e tier". | `.debug/e2e/` |
 | `format.sh` | Runs SwiftFormat, which rewrites files in place, then SwiftLint, which only reports. | — |
 | `generate.sh` | Regenerates the `*Generated.swift` files and `aerospork.xcodeproj`. `--ignore-xcodeproj` skips the project. `--all` regenerates everything. | — |
 | `build-docs.sh` | Builds the site and the man pages from `docs/`. | `.site/`, `.man/` |
@@ -91,7 +92,7 @@ else is installed. It links each tool in this table into `.deps/bin` when it fin
 1. `generate.sh --all`. The script records `git status` before this step and compares it right after.
    If the tree changed, the generated files are out of date: commit what `generate.sh` wrote. Local
    work and untracked files do not fail it.
-2. `swiftformat --lint`, `swiftlint lint`, `shellcheck -S warning ./*.sh script/*.sh`,
+2. `swiftformat --lint`, `swiftlint lint`, `shellcheck -S warning ./*.sh script/*.sh script/e2e/*.sh`,
    `py_compile` of `script/*.py`, and the self-check of `script/release-notes-html.py`. None of them
    rewrites a file.
 3. `build-debug.sh`, then a count of build warnings, which never fails the run.
