@@ -292,7 +292,8 @@ A window belongs to one workspace, so a video call or a picture-in-picture video
 you switch away from its workspace. A sticky window follows the workspace that its monitor shows: on
 each switch it moves to the new workspace, and stays where it is on the screen.
 
-To make the focused window sticky, run xref:commands.adoc#sticky[sticky], or bind it to a key:
+To make the focused window sticky, run xref:commands.adoc#sticky[sticky]. The default config binds it
+to `alt-shift-s`. In a config of your own, bind it to a key:
 
 [source,toml]
 ----
@@ -321,8 +322,8 @@ The scratchpad holds windows that you want close at hand but not on screen: a te
 a music player. A window in the scratchpad is on no workspace, and AeroSpork keeps it off screen. Run
 xref:commands.adoc#move-node-to-scratchpad[move-node-to-scratchpad] to put the focused window there,
 and xref:commands.adoc#scratchpad[scratchpad] to call it up on the workspace you are on. The window
-floats, centred on the monitor. Run `scratchpad` again to put it away. AeroSpork does not bind these
-commands by default, so bind them to keys:
+floats, centred on the monitor. Run `scratchpad` again to put it away. The default config binds the
+two commands to these keys. In a config of your own, add them:
 
 [source,toml]
 ----
