@@ -12,6 +12,7 @@ public struct ListWindowsCmdArgs: CmdArgs {
 
             // Filtering flags
             "--focused": trueBoolFlag(\.filteringOptions.focused),
+            "--scratchpad": trueBoolFlag(\.filteringOptions.scratchpad),
             "--monitor": ArgParser(\.filteringOptions.monitors, parseMonitorIds),
             "--workspace": ArgParser(\.filteringOptions.workspaces, parseWorkspaces),
             "--pid": singleValueOption(\.filteringOptions.pidFilter, "<pid>", Int32.init),
@@ -26,6 +27,8 @@ public struct ListWindowsCmdArgs: CmdArgs {
         conflictingOptions: [
             ["--all", "--focused", "--workspace"],
             ["--all", "--focused", "--monitor"],
+            ["--scratchpad", "--workspace"],
+            ["--scratchpad", "--monitor"],
             ["--count", "--format"],
             ["--count", "--json"],
         ],
@@ -44,6 +47,8 @@ public struct ListWindowsCmdArgs: CmdArgs {
     public struct FilteringOptions: ConvenienceCopyable, Equatable, Sendable {
         public var monitors: [MonitorId] = []
         public var focused: Bool = false
+        /// Every scratchpad window, put away or shown. The other selections never list one that is put away.
+        public var scratchpad: Bool = false
         public var workspaces: [WorkspaceFilter] = []
         public var pidFilter: Int32?
         public var appIdFilter: String?
@@ -65,8 +70,9 @@ extension ListWindowsCmdArgs {
 public func parseListWindowsCmdArgs(_ args: [String]) -> ParsedCmd<ListWindowsCmdArgs> {
     let args = args.map { $0 == "--app-id" ? "--app-bundle-id" : $0 } // Compatibility
     return parseSpecificCmdArgs(ListWindowsCmdArgs(rawArgs: .init(args)), args)
-        .filter("Mandatory option is not specified (--focused|--all|--monitor|--workspace)") { raw in
-            raw.filteringOptions.focused || raw.all || !raw.filteringOptions.monitors.isEmpty || !raw.filteringOptions.workspaces.isEmpty
+        .filter("Mandatory option is not specified (--focused|--all|--monitor|--workspace|--scratchpad)") { raw in
+            raw.filteringOptions.focused || raw.all || raw.filteringOptions.scratchpad ||
+                !raw.filteringOptions.monitors.isEmpty || !raw.filteringOptions.workspaces.isEmpty
         }
         .filter("--all conflicts with \"filtering\" flags. Please use '--monitor all' instead of '--all' alias") { raw in
             raw.all.implies(raw.filteringOptions == ListWindowsCmdArgs.FilteringOptions())

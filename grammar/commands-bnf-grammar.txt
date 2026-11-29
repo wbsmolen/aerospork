@@ -137,12 +137,13 @@ aerospork -h;
 
 <list_windows_filter_flag> ::= --workspace (visible | focused | <workspace>)...
     | --monitor <monitor_id>...
+    | --scratchpad
     | --pid <pid>
     | --app-bundle-id <app_bundle_id>
     ;
 <output_format> ::= {{{ true }}};
 
-<subscribe_event> ::= focus-changed|focused-workspace-changed|focused-monitor-changed|mode-changed|window-detected|workspace-windows-changed;
+<subscribe_event> ::= focus-changed|focused-workspace-changed|focused-monitor-changed|mode-changed|window-detected|workspace-windows-changed|window-layout-changed;
 
 <app_bundle_id> ::= {{{ aerospork list-apps --format '%{app-bundle-id}%{tab}%{app-name}' }}};
 <pid> ::= {{{ aerospork list-apps --format '%{app-pid}%{tab}%{app-name}' }}};

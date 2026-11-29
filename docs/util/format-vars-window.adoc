@@ -5,3 +5,8 @@
 %{window-is-floating}:: Boolean. True if the window floats instead of taking a tile.
 %{window-layout}:: String. `tiles` or `accordion`, the layout of the container that the window is tiled in, or `floating`. Empty for a window that macOS minimized, hid or made fullscreen.
 %{window-orientation}:: String. `horizontal` or `vertical`, the orientation of the container that the window is tiled in. Empty for a window that is not tiled.
+%{window-is-scratchpad}:: Boolean. True if `aerospork move-node-to-scratchpad` put the window in the scratchpad, whether it is put away or shown.
+%{window-x}:: Number. The distance in points from the left edge of the main monitor to the left edge of the window, negative on a monitor to its left. A tiled window reports its tile, which AeroSpork already knows. Any other window costs one read from its app, made only when the format names `%{window-x}`, `%{window-y}`, `%{window-width}` or `%{window-height}`. All four are empty, and `null` in JSON, for a window that is not on screen: on a workspace that is not visible, hidden with its app, or put away in the scratchpad.
+%{window-y}:: Number. The distance in points from the top edge of the main monitor to the top edge of the window, negative on a monitor above it. Empty for a window that is not on screen.
+%{window-width}:: Number. The width of the window in points. Empty for a window that is not on screen.
+%{window-height}:: Number. The height of the window in points. Empty for a window that is not on screen.

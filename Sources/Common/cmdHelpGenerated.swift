@@ -113,6 +113,8 @@ let list_windows_help_generated = """
                         [--count] [--json]
        OR: list-windows [-h|--help] --all [--format <output-format>] [--count] [--json]
        OR: list-windows [-h|--help] --focused [--format <output-format>] [--count] [--json]
+       OR: list-windows [-h|--help] --scratchpad [--pid <pid>] [--app-bundle-id <app-bundle-id>]
+                        [--format <output-format>] [--count] [--json]
 
     See: man aerospork-list-windows
     """

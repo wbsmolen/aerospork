@@ -348,7 +348,8 @@ turn it off with `enable off`, the windows in the scratchpad come back centred o
 A window that you called up stays on that workspace, like any floating window, until you put it back.
 Move it with `move-node-to-workspace` or `move-node-to-monitor`, tile it, or make it sticky, and it
 stops being a scratchpad window. `list-windows` and `list-workspaces` do not show the windows in the
-scratchpad, as they do not show minimized windows.
+scratchpad, as they do not show minimized windows. `list-windows --scratchpad` lists them, and
+`%{window-is-scratchpad}` tells a scratchpad window you called up from the others.
 
 [#binding-modes]
 === Add a binding mode

@@ -104,9 +104,9 @@ final class EventBroadcasterTest: XCTestCase {
         let (subscriber, recorder) = subscribe([.workspaceWindowsChanged])
         assertTrue(EventBroadcaster.shared.tracksMembership)
 
-        EventBroadcaster.shared.emitWorkspaceWindowsChanges() // nothing moved since the snapshot
+        EventBroadcaster.shared.emitWindowChanges() // nothing moved since the snapshot
         window.bind(to: b.rootTilingContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
-        EventBroadcaster.shared.emitWorkspaceWindowsChanges()
+        EventBroadcaster.shared.emitWindowChanges()
         await subscriber.drain()
 
         let events = recorder.all.dropFirst()
@@ -115,5 +115,35 @@ final class EventBroadcasterTest: XCTestCase {
 
         EventBroadcaster.shared.remove(subscriber)
         assertFalse(EventBroadcaster.shared.tracksMembership)
+    }
+
+    /// One event for each window whose layout changed, and none for one that opened or only moved.
+    func testALayoutChangeIsOneEventForEachWindowThatChanged() async {
+        let a = Workspace.get(byName: "a")
+        let b = Workspace.get(byName: "b")
+        let floated = TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        let moved = TestWindow.new(id: 2, parent: a.rootTilingContainer)
+        let stuck = TestWindow.new(id: 3, parent: a)
+        let (subscriber, recorder) = subscribe([.windowLayoutChanged])
+        assertTrue(EventBroadcaster.shared.tracksLayouts)
+
+        EventBroadcaster.shared.emitWindowChanges() // nothing changed since the snapshot
+        floated.bindAsFloatingWindow(to: a)
+        stuck.isSticky = true
+        moved.bind(to: b.rootTilingContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+        TestWindow.new(id: 4, parent: b)
+        EventBroadcaster.shared.emitWindowChanges()
+        await subscriber.drain()
+
+        let events = recorder.all.dropFirst()
+        assertEquals(events.map { $0["window-id"] as? Int }, [1, 3])
+        assertEquals(events.map { $0["workspace"] as? String }, ["a", "a"])
+        assertEquals(events.map { $0["window-layout"] as? String }, ["floating", "floating"])
+        assertEquals(events.map { $0["window-orientation"] as? String }, ["", ""])
+        assertEquals(events.map { $0["window-is-floating"] as? Bool }, [true, true])
+        assertEquals(events.map { $0["window-is-sticky"] as? Bool }, [false, true])
+
+        EventBroadcaster.shared.remove(subscriber)
+        assertFalse(EventBroadcaster.shared.tracksLayouts)
     }
 }

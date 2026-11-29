@@ -6,5 +6,6 @@ include::monitor-order.adoc[]
 %{monitor-vendor-id}:: String. The vendor ID of the monitor in hexadecimal, for example `0x10AC`. Empty if the display does not report it.
 %{monitor-model-id}:: String. The model ID of the monitor in hexadecimal, for example `0xD0C1`. Empty if the display does not report it.
 %{monitor-serial-number}:: String. The serial number of the monitor. Empty if the display does not report it.
+%{monitor-uuid}:: String. The UUID that macOS gives the display, for example `37D8832A-2D66-02CA-B9F7-8F30A301B230`. It stays the same across restarts and is the only key that tells two DisplayLink panels apart: pin a workspace to one with `1 = { uuid = "..." }` in `[monitors]`. Empty if the display does not report one.
 %{monitor-width}:: Number. The width of the monitor in points.
 %{monitor-height}:: Number. The height of the monitor in points.
