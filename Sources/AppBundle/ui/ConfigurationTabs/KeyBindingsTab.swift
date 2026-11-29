@@ -635,7 +635,13 @@ private struct GeneratorBar: View {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(Color.accentColor)
-            ForEach(viewModel.generatorProblems, id: \.self) { StatusLabel($0, kind: .error) }
+            // As wide as the hint and free to wrap: the popover is sized by its widest fixed child, so an
+            // unsized label got one line and lost the fix at its end.
+            ForEach(viewModel.generatorProblems, id: \.self) {
+                StatusLabel($0, kind: .error)
+                    .frame(width: 300, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             SettingsHint("A name or a range such as `1-9`. Each one always exists, and with a modifier picked it gets mod-key to switch to it and mod-shift-key to move a window there. The key is the first character of the name unless you type another.")
                 .frame(width: 300)
         }

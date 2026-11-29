@@ -227,11 +227,15 @@ struct WindowRulesTab: View {
                 } header: {
                     SectionLabel("Then run", "bolt")
                 } footer: {
-                    // The writer holds every rule edit back until each rule has a command.
-                    if rule.run.trimmingCharacters(in: .whitespaces).isEmpty {
-                        StatusLabel("No command yet, so rule changes aren't saved. Add one to save them.", kind: .warning)
+                    // One column: a grouped form lays a footer's views side by side, which squeezed the
+                    // warning and the hint into two narrow columns.
+                    VStack(alignment: .leading, spacing: 6) {
+                        // The writer holds every rule edit back until each rule has a command.
+                        if rule.run.trimmingCharacters(in: .whitespaces).isEmpty {
+                            StatusLabel("No command yet, so rule changes aren't saved. Add one to save them.", kind: .warning)
+                        }
+                        SettingsHint("Applied once, when the window appears. Chain commands with `\(ConfigurationViewModel.commandSeparator.trimmingCharacters(in: .whitespaces))`. A rule moves its window at most once, as its last command. A sticky window floats, and a move afterwards clears it. By default a matching rule stops the search.")
                     }
-                    SettingsHint("Applied once, when the window appears. Chain commands with `\(ConfigurationViewModel.commandSeparator.trimmingCharacters(in: .whitespaces))`. A rule moves its window at most once, as its last command. A sticky window floats, and a move afterwards clears it. By default a matching rule stops the search.")
                 }
             }
             .formStyle(.grouped)
