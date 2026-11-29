@@ -101,6 +101,25 @@ final class ConfigSafetyBackupTest: XCTestCase {
         assertEquals(read(config), "mine")
     }
 
+    private func mode(_ url: URL) throws -> Int {
+        try XCTUnwrap(FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int)
+    }
+
+    /// A config can hold secrets in `[exec.env-vars]`, and a new file was 0644, readable by every
+    /// user of the Mac. A file the user already has keeps the mode they gave it.
+    func testANewConfigIsCreatedReadableOnlyByItsOwner() throws {
+        ConfigurationWriter.startBackupSession()
+        try ConfigurationWriter.write("accordion-padding = 1\n", to: config)
+        assertEquals(try mode(config), 0o600)
+        assertEquals(read(config), "accordion-padding = 1\n")
+        assertEquals(try FileManager.default.contentsOfDirectory(atPath: dir.path), [config.lastPathComponent])
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o640], ofItemAtPath: config.path)
+        try ConfigurationWriter.write("accordion-padding = 2\n", to: config)
+        assertEquals(try mode(config), 0o640)
+        assertEquals(read(config), "accordion-padding = 2\n")
+    }
+
     // MARK: - A config that is a link (stow, chezmoi, home-manager)
 
     private func linkedConfig(_ text: String) throws -> (link: URL, target: URL) {

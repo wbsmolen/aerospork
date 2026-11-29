@@ -43,7 +43,10 @@ extension [AeroObj] {
                         curCellParts.append(literal)
                     case .interVar(let value):
                         switch value.expandFormatVar(obj: obj) {
-                            case .success(let expanded): curCellParts.append(expanded.scalarDescription ?? "")
+                            case .success(let expanded):
+                                let text = expanded.scalarDescription ?? ""
+                                // %{newline} and %{tab} are the user's own layout; every other value may come from an app.
+                                curCellParts.append(PlainInterVar(rawValue: value) == nil ? text.replacingControlCharacters : text)
                             case .failure(let error): errors.append(error)
                         }
                 }
@@ -144,6 +147,16 @@ private func _getAvailableInterVars(for kind: AeroObjKind) -> [String] {
             FormatVar.WindowFormatVar.allCases.map(\.rawValue) +
                 _getAvailableInterVars(for: .workspace) +
                 _getAvailableInterVars(for: .app)
+    }
+}
+
+extension String {
+    /// Each control character (C0, DEL and C1, tab and newline included) as U+FFFD. A window title
+    /// is text any app sets, so an escape sequence in one would reach the terminal of whoever runs
+    /// `list-windows`, and a newline would forge a line of output for a script. JSON output escapes
+    /// these already and does not use this.
+    var replacingControlCharacters: String {
+        String(String.UnicodeScalarView(unicodeScalars.map { $0.properties.generalCategory == .control ? "\u{FFFD}" : $0 }))
     }
 }
 

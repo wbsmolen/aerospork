@@ -114,7 +114,7 @@ func parseWindowDetectedCallback(_ raw: TOMLValueConvertible, _ backtrace: TomlB
         myErrors.append(.semantic(
             backtrace,
             "For now, 'layout floating', 'layout tiling', 'fullscreen on', 'sticky on', 'move-node-to-workspace', 'move-node-to-monitor' and 'move-node-to-scratchpad' are the only commands that are supported in 'on-window-detected'. " +
-                "Please report your use cases to https://github.com/wbsmolen/aerospork/issues/20",
+                "Please report your use cases to https://github.com/wbsmolen/aerospork/issues",
         ))
     }
 
@@ -123,7 +123,7 @@ func parseWindowDetectedCallback(_ raw: TOMLValueConvertible, _ backtrace: TomlB
         myErrors.append(.semantic(
             backtrace,
             "For now, 'move-node-to-workspace', 'move-node-to-monitor' or 'move-node-to-scratchpad' must be the latest instruction in the callback (otherwise it's error-prone). " +
-                "Please report your use cases to https://github.com/wbsmolen/aerospork/issues/20",
+                "Please report your use cases to https://github.com/wbsmolen/aerospork/issues",
         ))
     }
 
@@ -131,7 +131,7 @@ func parseWindowDetectedCallback(_ raw: TOMLValueConvertible, _ backtrace: TomlB
         myErrors.append(.semantic(
             backtrace,
             "For now, only one 'move-node-to-workspace', 'move-node-to-monitor' or 'move-node-to-scratchpad' can be mentioned in 'run' callback. " +
-                "Please report your use cases to https://github.com/wbsmolen/aerospork/issues/20",
+                "Please report your use cases to https://github.com/wbsmolen/aerospork/issues",
         ))
     }
 

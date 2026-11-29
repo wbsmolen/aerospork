@@ -147,14 +147,13 @@ final class MacWindow: Window {
                     _ = setFocus(to: deadWindowFocus)
                     let successor = deadWindowFocus.windowOrNil?.windowId ?? 0
                     AppLog.session.notice("focus moved by window death: \(self.windowId, privacy: .public) (\(self.app.bundleId ?? "?", privacy: .public)) died on \(deadWindowWorkspace.name, privacy: .public), focus -> \(successor, privacy: .public)")
-                    // Guard against "Apple Reminders popup" bug: https://github.com/wbsmolen/aerospork/issues/201
+                    // Guard against the "Apple Reminders popup" bug
                     // -- which is about focus still being on the dead window's workspace. When macOS
                     // has already moved us to another workspace, `focus` is a window over there, often
                     // of the SAME app (cmd-W in Chrome keys Chrome's next window), and skipping the push
                     // on the pid alone left the keyboard on a window parked off screen.
                     if focus.workspace != deadWindowWorkspace || focus.windowOrNil?.app.pid != app.pid {
-                        // Force focus to fix macOS annoyance with focused apps without windows.
-                        //   https://github.com/wbsmolen/aerospork/issues/65
+                        // Force focus: otherwise macOS leaves the app focused with no window to type into.
                         deadWindowFocus.windowOrNil?.nativeFocus()
                     }
                 case .macosPopupWindowsContainer, .macosMinimizedWindowsContainer, .scratchpadContainer:
@@ -201,7 +200,7 @@ final class MacWindow: Window {
             guard let windowRect = needsRead ? try await getAxRect() : lastAppliedLayoutPhysicalRect else { return }
             prevUnhiddenProportionalPositionInsideWorkspaceRect = proportionalPosition(of: windowRect)
         }
-        // Zoom will jump off if you do one pixel offset https://github.com/wbsmolen/aerospork/issues/527
+        // Zoom moves its window when a one-pixel sliver of it is left on screen, so it gets none
         let sliver: CGFloat = macApp.isZoom ? 0 : 1
         macApp.hideAxWindow(windowId) { size in
             hideSpot(for: size, on: visibleRect, otherMonitors: otherMonitors, sliver: sliver)
@@ -399,18 +398,23 @@ private func onWindowDetected(_ window: Window, onlyStartupRules: Bool) async th
 }
 
 extension WindowDetectedCallback {
+    /// How much of a title or an app name a rule's regex reads. Swift's `Regex` backtracks, the match
+    /// runs on the main actor, and the text is whatever the app sets: a long enough title against a
+    /// pattern like `(a+)+$` would stall the window manager.
+    static let matchedTextLimit = 1024
+
     @MainActor
     func matches(_ window: Window, title: () async throws -> String) async throws -> Bool {
         if let startupMatcher = matcher.duringAeroSporkStartup, startupMatcher != isStartup {
             return false
         }
-        if let regex = matcher.windowTitleRegexSubstring, !(try await title()).contains(regex) {
+        if let regex = matcher.windowTitleRegexSubstring, !(try await title()).prefix(Self.matchedTextLimit).contains(regex) {
             return false
         }
         if let appId = matcher.appId, appId != window.app.bundleId {
             return false
         }
-        if let regex = matcher.appNameRegexSubstring, !(window.app.name ?? "").contains(regex) {
+        if let regex = matcher.appNameRegexSubstring, !(window.app.name ?? "").prefix(Self.matchedTextLimit).contains(regex) {
             return false
         }
         if let workspace = matcher.workspace, workspace != window.nodeWorkspace?.name {

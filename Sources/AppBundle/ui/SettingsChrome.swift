@@ -484,7 +484,7 @@ struct Banner: View {
     }
     if !FileManager.default.fileExists(atPath: url.path) {
         do {
-            try FileManager.default.copyItem(at: defaultConfigUrl, to: url)
+            try ConfigurationWriter.createPrivately(Data(contentsOf: defaultConfigUrl), at: url)
         } catch {
             return "Could not create \(url.path(percentEncoded: false)): \(error.localizedDescription) Check that its folder exists and that you can write to it."
         }

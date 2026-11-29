@@ -68,6 +68,8 @@ final class OpenSettingsTest: XCTestCase {
         XCTAssertNil(openConfigInExternalEditor(target: .success(target)) { opened.append($0) })
         assertEquals(opened, [target])
         assertEquals(try String(contentsOf: target, encoding: .utf8), try String(contentsOf: defaultConfigUrl, encoding: .utf8))
+        // The copy from the bundle was 0644, and a config can hold secrets.
+        assertEquals(try FileManager.default.attributesOfItem(atPath: target.path)[.posixPermissions] as? Int, 0o600)
 
         // An existing file is opened as it is, not replaced by the default.
         try "accordion-padding = 7\n".write(to: target, atomically: true, encoding: .utf8)

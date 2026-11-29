@@ -72,6 +72,18 @@ final class ListWindowsTest: XCTestCase {
         assertEquals(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: AnyHashable]], [["window-is-floating": false, "window-layout": "tiles"]])
     }
 
+    /// A title is text the app sets. In text output an escape sequence would reach the terminal and a
+    /// newline would forge a line; JSON escapes both on its own.
+    func testControlCharactersInATitleDoNotReachTextOutput() throws {
+        let window = TestWindow.new(id: 1, parent: Workspace.get(byName: name).rootTilingContainer)
+        let obj = AeroObj.window(window: window, title: "a\u{1B}]0;pwned\u{07}b\nc\td\u{7F}e\u{9B}f")
+        assertEquals([obj].format([.interVar("window-title"), .interVar("newline"), .literal("|"), .interVar("tab")]), .success([
+            "a\u{FFFD}]0;pwned\u{FFFD}b\u{FFFD}c\u{FFFD}d\u{FFFD}e\u{FFFD}f\n|\t",
+        ]))
+        let json = try XCTUnwrap([obj].formatToJson([.interVar("window-title")], ignoreRightPaddingVar: false).getOrNil())
+        assertEquals(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: String]], [["window-title": "a\u{1B}]0;pwned\u{07}b\nc\td\u{7F}e\u{9B}f"]])
+    }
+
     func testFormat() {
         Workspace.get(byName: name).rootTilingContainer.apply {
             let windows = [

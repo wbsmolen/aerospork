@@ -833,7 +833,6 @@ extension [UInt32: AxWindow] {
         if let existing = self[id] { return existing }
         // Delay new window detection if mouse is down
         // It helps with apps that allow dragging their tabs out to create new windows
-        // https://github.com/wbsmolen/aerospork/issues/1001
         if isLeftMouseButtonDown { return nil }
 
         if let window = AxWindow.new(windowId: id, axWindow, observer) {
@@ -999,8 +998,8 @@ func setAxFocus(_ window: some AxUiElementMock) {
 }
 
 func setFrame(_ window: some AxUiElementMock, _ topLeft: CGPoint?, _ size: CGSize?) {
-    // Set size and then the position. The order is important https://github.com/wbsmolen/aerospork/issues/143
-    //                                                        https://github.com/wbsmolen/aerospork/issues/335
+    // Set size and then the position. The order is important: an app may clamp the position to
+    // fit the old size, or the size to fit the old position, so the size is set again at the end.
     if let size { window.set(Ax.sizeAttr, size) }
     if let topLeft { window.set(Ax.topLeftCornerAttr, topLeft) } else { return }
     if let size { window.set(Ax.sizeAttr, size) }

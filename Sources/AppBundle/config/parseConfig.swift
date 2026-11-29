@@ -232,7 +232,7 @@ private let configParser: [String: any ParserProtocol<Config>] = [
         "non-empty-workspaces-root-containers-layout-on-startup is deprecated and does nothing. " +
             "There is no startup-specific layout: every workspace root container uses default-root-container-layout.")),
     "indent-for-nested-containers-with-the-same-orientation": Parser(\._handledElsewhere, deprecatedNoOp(
-        "indent-for-nested-containers-with-the-same-orientation is deprecated and does nothing. See https://github.com/wbsmolen/aerospork/issues/96")),
+        "indent-for-nested-containers-with-the-same-orientation is deprecated and does nothing.")),
 ].merging(upstreamOnlyKeyParsers) { own, _ in own } // upstream-only keys: reported and ignored
 
 /// A finding against an obsolete key: the key is ignored (or still honoured), and the rest of the

@@ -43,6 +43,17 @@ final class ServerProtocolTest: XCTestCase {
         assertTrue(shouldLogCliFailure(empty, last: nil)) // a success in between clears `last`
     }
 
+    /// The record is always on and lands in bug reports. Arguments and stderr can name window titles,
+    /// paths and workspaces, so only the command name is public.
+    func testAFailedCommandLogsOnlyItsNamePublicly() throws {
+        let body = try sourceBody("@MainActor func logCliAnswer(", in: "Sources/AppBundle/server.swift")
+        let interpolations = body.matches(of: /\\\(([^\n]*?), privacy: \.(\w+)\)/).map { (String($0.1), String($0.2)) }
+        XCTAssertGreaterThanOrEqual(interpolations.count, 4, "the scan reads the log lines")
+        for (value, privacy) in interpolations {
+            assertEquals(privacy, value.hasSuffix("args.first ?? \"\"") ? "public" : "private", additionalMsg: value)
+        }
+    }
+
     func testHelpSucceeds() {
         let ans = answer("list-workspaces --help")
         assertEquals(ans?.exitCode, ExitCode.success)
