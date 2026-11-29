@@ -1,7 +1,8 @@
 # Testing
 
-This document describes the tests that exist, the seams they use, and what they cannot see. The work
-that is still open is in [issue #61](https://github.com/wbsmolen/aerospork/issues/61).
+This document describes the tests that exist, the seams they use, and what they cannot see.
+[Issue #61](https://github.com/wbsmolen/aerospork/issues/61) records the test work that was planned,
+what shipped, and what was dropped and why.
 
 ## Run the tests
 

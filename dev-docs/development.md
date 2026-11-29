@@ -215,9 +215,10 @@ name. On an Apple Development certificate, that part of the name is the ID of an
 read from the name looks correct and then fails at signing. `build-release.sh` fails before the
 universal build when it finds no identity.
 
-**Sparkle** puts a framework with its own XPC helpers in `Contents/Frameworks`. `build-release.sh`
-copies it with `cp -R`, which keeps the symlinks of the framework, and signs the nested code deepest
-first before it seals the bundle. It then checks that each nested Mach-O file has its own signature.
+**Sparkle** puts a framework with its own helpers in `Contents/Frameworks`. `build-release.sh`
+copies it with `cp -R`, which keeps the symlinks of the framework, removes the Downloader and Installer
+XPC services, which only a sandboxed app uses, and signs the nested code deepest first before it seals
+the bundle. It then checks that each nested Mach-O file has its own signature.
 
 **The Sparkle keys** `SUFeedURL` and `SUPublicEDKey` come from the `info:` `properties:` block in
 `project.yml`. Do not move them to `INFOPLIST_KEY_*` settings. Xcode accepts that prefix only for keys

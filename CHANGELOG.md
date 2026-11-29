@@ -15,7 +15,7 @@ How to write this file. script/publish-release.sh reads the section of the versi
 - Do not reword a published section. The GitHub release and the appcast keep their own copies. Fix only a factual error.
 -->
 
-## Unreleased
+## 1.6.0 (2026-11-29)
 
 AeroSpork no longer quits on first launch: it waits in the menu bar for Accessibility access and starts by itself, and Settings can now change the modifier, the workspaces and more of what you used to edit in the config file.
 
@@ -72,6 +72,7 @@ AeroSpork no longer quits on first launch: it waits in the menu bar for Accessib
 - The log no longer records the arguments or error text of a failed command in readable form.
 - Window-rule regexes read only the first 1024 characters of a title or app name, so a long title cannot stall window management.
 - Release builds use only the dependency versions pinned in the repository, and the Homebrew cask is hashed from the archive the build made.
+- The app no longer ships the update framework's Downloader and Installer services, which only sandboxed apps use. Updates install as before.
 
 ## 1.5.1 (2026-11-27)
 

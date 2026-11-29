@@ -562,9 +562,15 @@ drops other keys with no error. A build without `SUFeedURL` never finds an updat
 
 **Rule.** Sign the nested code deepest first before you seal the bundle, copy the framework with
 `cp -R`, and check that each nested Mach-O file has its own signature. **Reason.** Sparkle puts a
-framework with its own XPC helpers in `Contents/Frameworks`. `cp -r` replaces the symlinks of the
+framework with its own helpers in `Contents/Frameworks`. `cp -r` replaces the symlinks of the
 framework with copies, and the bundle format becomes ambiguous. **Test.** `build-release.sh` checks
 each nested signature.
+
+**Rule.** The release build removes Sparkle's Downloader and Installer XPC services, and refuses to
+build when `Info.plist` sets `SUEnableDownloaderService` or `SUEnableInstallerLauncherService`.
+**Reason.** Sparkle uses those services only for a sandboxed app that opts in. AeroSpork is not
+sandboxed, so they were signed code that never ran. Updates go through `Autoupdate` and
+`Updater.app`, which stay. **Test.** `build-release.sh` checks the two keys.
 
 **Rule.** Never edit `updates-site/appcast.xml` by hand. To change it, re-sign it with `sign_update`
 and deploy it again. **Reason.** Builds set `SURequireSignedFeed`, so a build refuses a feed that is

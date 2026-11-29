@@ -130,6 +130,19 @@ EOF
 # -R, not -r: a framework's Versions/Current and top-level stubs are symlinks, and flattening
 # them into regular files makes codesign fail with "bundle format is ambiguous".
 cp -R ".xcode-build/Build/Products/$xcode_configuration/AeroSpork.app" .release
+
+# Sparkle's Downloader and Installer XPC services serve only sandboxed apps that opt in with
+# SUEnableDownloaderService or SUEnableInstallerLauncherService. AeroSpork is not sandboxed and sets
+# neither, so the services never run: they are signed code in the bundle for nothing. Updates go
+# through Autoupdate and Updater.app, which stay. Opting in later means keeping the services.
+sparkle_framework=.release/AeroSpork.app/Contents/Frameworks/Sparkle.framework
+for key in SUEnableDownloaderService SUEnableInstallerLauncherService; do
+    if /usr/libexec/PlistBuddy -c "Print :$key" .release/AeroSpork.app/Contents/Info.plist > /dev/null 2>&1; then
+        echo "!!! $key is set in Info.plist: Sparkle needs its XPC services, so do not strip them !!!"
+        exit 1
+    fi
+done
+rm -rf "$sparkle_framework/XPCServices" "$sparkle_framework/Versions/Current/XPCServices"
 cp -r "$cli_bin_path/aerospork" .release
 
 ################
@@ -152,16 +165,14 @@ codesign -s "$codesign_identity" --options runtime --timestamp .release/aerospor
 # because that is the classic notarization rejection.
 # Sign Sparkle's nested code BEFORE the CLI and the outer bundle. Signing is inside-out: sealing
 # the app first and then touching anything inside it invalidates the outer signature, which
-# notarization rejects. Sparkle's XPC helpers each need their own signature.
+# notarization rejects. Sparkle's helpers each need their own signature.
 if test -d .release/AeroSpork.app/Contents/Frameworks; then
     # Deepest first, so each nested bundle is sealed before the thing that contains it. Sparkle's
     # helpers live at fixed paths inside the framework, so they are named rather than globbed --
     # a glob also matched Versions/B/... and signed the same code twice through two paths, which
     # is how the framework ended up reported as an ambiguous bundle format.
-    sparkle=.release/AeroSpork.app/Contents/Frameworks/Sparkle.framework
+    sparkle=$sparkle_framework
     for nested in \
-        "$sparkle/Versions/Current/XPCServices/Downloader.xpc" \
-        "$sparkle/Versions/Current/XPCServices/Installer.xpc" \
         "$sparkle/Versions/Current/Updater.app" \
         "$sparkle/Versions/Current/Autoupdate" \
         "$sparkle"
