@@ -266,7 +266,8 @@ case_workspace_env() {
     expect "the callback logged 4>5" wait_until 5 grep -qx "4>5" "$ws_log"
 }
 
-front_pid_is() { test "$(lsappinfo info -only pid "$(lsappinfo front)" | sed 's/.*=//')" = "$1"; }
+# `-only pid` does not filter on every macOS, and the field reads `"pid"=N` or `pid = N`.
+front_pid_is() { test "$(lsappinfo info -only pid "$(lsappinfo front)" | grep -oE '"?pid"? ?= ?[0-9]+' | grep -oE '[0-9]+' | head -1)" = "$1"; }
 on_a_screen() { "$probe" --where-pid "$1" | grep -E ' (main|other)$' > /dev/null; }
 case_settings_front() {
     local pid
