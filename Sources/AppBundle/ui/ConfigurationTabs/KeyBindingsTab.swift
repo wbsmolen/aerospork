@@ -98,6 +98,11 @@ struct KeyBindingsTab: View {
         VStack(spacing: 0) {
             modeBar(modes: modes)
             Divider()
+            // `mod` generates into `main` only, so the controls that drive it sit with that mode.
+            if selectedMode == mainModeId {
+                GeneratorBar(viewModel: viewModel)
+                Divider()
+            }
             content(modes: modes, rows: filtered(allRows))
             composer(modes: modes, allRows: allRows)
         }
@@ -548,6 +553,104 @@ struct KeyBindingsTab: View {
     private func remove(_ id: ConfigurationViewModel.BindingRow.ID) {
         viewModel.removeBinding(mode: selectedMode, id: id)
         viewModel.scheduleAutoSave()
+    }
+}
+
+/// `mod` and `workspaces`, "the two lines most people ever need", above the bindings they generate.
+/// The list below follows every change at once: it reads the same view model state the save writes.
+private struct GeneratorBar: View {
+    @ObservedObject var viewModel: ConfigurationViewModel
+    @State private var editingWorkspaces = false
+
+    /// The modifiers a person picks for a whole keymap. A loaded value that is not one of them stays
+    /// selectable as it is, so the picker never shows a value the file does not have.
+    private static let modifiers = ["alt", "cmd", "ctrl", "ctrl-alt", "ctrl-cmd", "alt-cmd"]
+
+    private typealias Row = ConfigurationViewModel.WorkspaceRow
+
+    var body: some View {
+        let generator = viewModel.settings.generator
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Picker("Generate with", selection: viewModel.binding(\.settings.generator.mod)) {
+                    Text("Nothing").tag("")
+                    Divider()
+                    ForEach(Self.modifiers + (Self.modifiers.contains(generator.mod) || generator.mod.isEmpty ? [] : [generator.mod]), id: \.self) { mod in
+                        Text("\(glyphs(mod))  \(mod)").tag(mod)
+                    }
+                }
+                .fixedSize()
+                .help("The modifier of the generated bindings: mod-h focuses left, mod-1 switches to workspace 1.")
+
+                Text("Workspaces")
+                    .foregroundStyle(.secondary)
+                Text(summary(generator.workspaces))
+                    .font(.system(.body, design: .monospaced))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .help(summary(generator.workspaces))
+                Button("Edit…") { editingWorkspaces = true }
+                    .popover(isPresented: $editingWorkspaces, arrowEdge: .bottom) { workspaceEditor }
+                Spacer(minLength: 0)
+            }
+            if !viewModel.generatorProblems.isEmpty {
+                ForEach(viewModel.generatorProblems, id: \.self) { StatusLabel($0, kind: .error) }
+            } else if generator.mod.isEmpty {
+                SettingsHint("Nothing is generated: every binding is one you write below. Pick a modifier to get the i3 defaults and a key for each workspace.")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+    }
+
+    private func glyphs(_ mod: String) -> String {
+        String(KeyNotation.pretty("\(mod)-x").dropLast())
+    }
+
+    private func summary(_ rows: [Row]) -> String {
+        let names = rows.map { $0.name.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return names.isEmpty ? "none" : names.joined(separator: ", ")
+    }
+
+    private var workspaceEditor: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel("Workspaces", "rectangle.3.group")
+            ForEach(viewModel.settings.generator.workspaces) { row in
+                HStack(spacing: 8) {
+                    SettingsField("Workspace", prompt: "1-9", text: field(row.id, \.name))
+                        .frame(width: 150)
+                    // The placeholder is the key the name gets without one. A range is many
+                    // workspaces, each reached by its own character, so it takes none.
+                    let isRange = expandWorkspaceRange(row.name.trimmingCharacters(in: .whitespaces)) != nil
+                    SettingsField("Key for \(row.name)", prompt: isRange ? "none" : (workspaceKeyNotation(row.name) ?? "key"), text: field(row.id, \.key))
+                        .frame(width: 70)
+                    IconButton(systemImage: "minus.circle", label: row.name.isEmpty ? "Remove workspace" : "Remove “\(row.name)”", role: .destructive) {
+                        viewModel.settings.generator.workspaces.removeAll { $0.id == row.id }
+                        viewModel.scheduleAutoSave()
+                    }
+                }
+            }
+            Button(action: { viewModel.settings.generator.workspaces.append(Row(name: "")) }) {
+                Label("Add workspace", systemImage: "plus.circle")
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(Color.accentColor)
+            ForEach(viewModel.generatorProblems, id: \.self) { StatusLabel($0, kind: .error) }
+            SettingsHint("A name or a range such as `1-9`. Each one always exists, and with a modifier picked it gets mod-key to switch to it and mod-shift-key to move a window there. The key is the first character of the name unless you type another.")
+                .frame(width: 300)
+        }
+        .padding()
+    }
+
+    private func field(_ id: Row.ID, _ keyPath: WritableKeyPath<Row, String>) -> Binding<String> {
+        Binding(
+            get: { viewModel.settings.generator.workspaces.first { $0.id == id }?[keyPath: keyPath] ?? "" },
+            set: { newValue in
+                guard let i = viewModel.settings.generator.workspaces.firstIndex(where: { $0.id == id }) else { return }
+                viewModel.settings.generator.workspaces[i][keyPath: keyPath] = newValue
+                viewModel.scheduleAutoSave()
+            },
+        )
     }
 }
 
