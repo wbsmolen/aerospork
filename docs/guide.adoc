@@ -38,10 +38,11 @@ Homebrew's completions: https://docs.brew.sh/Shell-Completion
   The other zip, `AeroSpork-<version>.zip`, is the update archive. It holds only the app.
 . Open the zip. Finder unpacks it to a folder named `aerospork-v<version>`.
 . Move `AeroSpork.app` from that folder to `/Applications`.
-. Optional: to use the CLI, link it onto your `PATH`. Open Settings > General, and click Install
-  next to Command-line tool. macOS asks for an administrator password. To make the link by hand
-  instead: `/usr/local/bin` belongs to root, and a new Apple silicon Mac does not have it, so use
-  `sudo`:
+. Optional: to use the CLI, link it onto your `PATH`. Open Settings > General, and click Install…
+  next to Command-line tool, under About. macOS asks for an administrator password, and AeroSpork
+  links `aerospork` into `/usr/local/bin`. The row shows only while neither `/usr/local/bin` nor
+  `/opt/homebrew/bin` has an `aerospork`. To make the link by hand instead: `/usr/local/bin`
+  belongs to root, and a new Apple silicon Mac does not have it, so use `sudo`:
 +
 [source,bash]
 ----
@@ -112,8 +113,11 @@ the workspace on each monitor.
 [#configuring-aerospork]
 === Make the config yours
 
-The default config lives inside the app, and AeroSpork does not change it. To change a key, copy the
-default config to your home folder and edit the copy:
+The default config lives inside the app, and AeroSpork does not change it. The quickest way to a
+config of your own is the <<open-settings,Settings window>>: the first change you make there creates
+`~/.aerospork.toml`, a copy of the default config with your change in it.
+
+To edit the file by hand instead, copy the default config to your home folder and edit the copy:
 
 [source,shell]
 ----
@@ -219,6 +223,35 @@ The first time AeroSpork starts with a config in the v1 spelling (bindings under
 `[mode.main.binding]`), it rewrites the file in the v2 spelling and keeps the original as
 `<name>.pre-v2`. An import does the same. The comments survive only in the `.pre-v2` copy. See
 <<config-v2>>.
+
+[#change-mod-and-workspaces]
+=== Change the modifier and the workspaces
+
+`mod` and `workspaces` generate most bindings: the focus and move keys from `mod`, and two keys for
+each workspace. <<generated-bindings>> lists them.
+
+To change them in the Settings window:
+
+. Open the Settings window, and select the Keys pane.
+. Select the `main` mode. The bar above the list of bindings shows "Generate with" and
+  "Workspaces".
+. Pick a modifier in "Generate with". "Nothing" removes `mod`, and then AeroSpork generates no
+  bindings, so every binding is one that you write.
+. Click Edit… next to Workspaces. Type a name, such as `dev`, or a range, such as `1-9`, in each
+  row. Click "Add workspace" for another row.
+. To give a workspace a key other than the first character of its name, type the key in the field
+  next to the name. A range takes no key.
+
+The list of bindings follows each change at once. A problem, such as two workspaces with the same
+key, shows in red under the bar.
+
+To change them in the config:
+
+[source,toml]
+----
+mod = 'ctrl-alt'
+workspaces = ['1-5', 'dev', { name = 'docs', key = 'o' }]  # docs gets ctrl-alt-o
+----
 
 [#pin-a-workspace-to-a-monitor]
 === Pin a workspace to a monitor
@@ -380,6 +413,9 @@ rule matches the picture-in-picture windows of Chrome and Firefox by their title
     run = 'sticky on'
 ----
 
+In the Settings window, add the rule in the Window Rules pane: type the title in "Window title", and
+turn on "Sticky: on every workspace its monitor shows".
+
 A sticky window is a floating window. Tile it, or move it with `move-node-to-workspace` or
 `move-node-to-monitor`, and it stops being sticky. A minimized sticky window, or one of a hidden app,
 stays on its workspace until it comes back.
@@ -413,6 +449,13 @@ alt-shift-backtick = 'scratchpad --app-bundle-id com.apple.Terminal'
     if.app-id = 'com.apple.Terminal'
     run = 'move-node-to-scratchpad'
 ----
+
+To make the same dropdown terminal in the Settings window:
+
+. In the Window Rules pane, add a rule, click "Choose app…", select Terminal, and turn on "Or put it
+  in the scratchpad".
+. In the Keys pane, record `alt-shift-backtick` in the shortcut field at the bottom, type
+  `scratchpad --app-bundle-id com.apple.Terminal` as the command, and click Add.
 
 Switching to the app of a window in the scratchpad, for example with cmd-tab, also calls the window up,
 so the keyboard never types into a window you cannot see. A window that a rule puts away as it opens
@@ -455,8 +498,19 @@ A binding mode is a named set of bindings. When you switch to a binding mode, Ae
 bindings of the current mode and enables the bindings of the new one. AeroSpork starts in the mode
 named `main`. The feature is the same as https://i3wm.org/docs/userguide.html#binding_modes[the one in i3].
 
-`[keys]` holds the bindings of `main`, and `[keys.<mode>]` holds the bindings of another mode. A
-mode needs a binding that enters it, and a binding that leaves it:
+A mode needs a binding that enters it, and a binding that leaves it. To add a `resize` mode in the
+Settings window:
+
+. Open the Settings window, and select the Keys pane.
+. Click the "…" menu next to the mode picker, click "New mode…", type `resize`, and click Add. The
+  pane selects the new mode. It saves the mode when the mode has its first binding.
+. Click the shortcut field at the bottom, and press `-`. Type `resize smart -50` as the command, and
+  click Add. Add `=` with `resize smart +50` the same way.
+. Add `esc` with `mode main`, the way back.
+. Select `main`, and add `alt-r` with `mode resize`, the way in.
+
+`[keys]` holds the bindings of `main`, and `[keys.<mode>]` holds the bindings of another mode. The
+same mode in the config:
 
 [source,toml]
 ----
@@ -497,8 +551,15 @@ alt-unicorn = 'workspace wonderland'
 [#run-a-script-on-focus-change]
 === Run a script when focus changes
 
-An event callback runs commands when the focus changes. To make the mouse follow the focus, run
-`move-mouse` in one:
+An event callback runs commands when the focus or the binding mode changes. To make the mouse
+follow the focused monitor in the Settings window:
+
+. Open the Settings window, and select the Events pane.
+. Under "Focused monitor changed", click "Add command", and type `move-mouse monitor-lazy-center`.
+
+The pane has a section for each callback: "After startup", "Focused workspace changed", "Focused
+monitor changed", "Focus changed" and "Binding mode changed". A section runs its commands in order,
+top to bottom. The same callbacks in the config:
 
 [source,toml]
 ----
@@ -602,7 +663,9 @@ other monitor touches one of those places, the windows stay out of sight.
   edge. Monitors stacked one above the other are fine if one side of each is free.
 
 If a monitor has no free space on any side, parts of its off-screen windows show on the other
-monitors.
+monitors. The Monitors pane of the Settings window warns about such a monitor, names it, and has a
+button that opens System Settings > Displays. The warning goes away when the arrangement leaves a
+free corner or side.
 
 .Bad monitor arrangement. Monitor 2 has no free space beside either bottom corner or either side
 image::./assets/monitor-arrangement-1-bad.svg[,,align="center"]
@@ -1024,6 +1087,9 @@ defaults write com.apple.spaces spans-displays -bool true && killall SystemUISer
 
 Or disable it in System Settings > Desktop & Dock > Displays have separate Spaces.
 
+With more than one monitor, the Monitors pane of the Settings window warns while the setting is on,
+and has a button that opens Desktop & Dock.
+
 [#dialog-heuristics]
 ==== Dialogs
 
@@ -1441,7 +1507,13 @@ For other keyboard layouts, see <<key-mapping>>.
 [#gaps]
 === Gaps
 
-`[gaps]` puts space between windows (`inner`) and between windows and the monitor edge (`outer`):
+`[gaps]` puts space between windows (`inner`) and between windows and the monitor edge (`outer`).
+
+To set the gaps in the Settings window, select the Gaps pane. "Between windows" sets `inner`, and
+"Around the screen" sets `outer`. Turn off "Same value for both" or "Same on all sides" to set each
+direction on its own. The preview at the top follows each change.
+
+The same gaps in the config:
 
 [source,toml]
 ----
@@ -1624,7 +1696,11 @@ A rule with no condition matches every new window.
   rule that matches the same window runs first, and without `check-further-callbacks` it stops the
   `[on-window]` rule.
 * The Window Rules pane of the Settings window edits both forms. It writes `[on-window]` when every
-  rule fits the short form, and `\[[on-window-detected]]` otherwise.
+  rule fits the short form, and `\[[on-window-detected]]` otherwise. Its guided controls write the
+  commands of <<window-rule-commands>>: Float or Tile, Fullscreen, Sticky, and a move to a
+  workspace, to a monitor or to the scratchpad. A rule whose commands the controls cannot show has a
+  `custom` badge in place of the controls. Edit it in the "Exact command" field, or click "Start over
+  with guided controls".
 
 [#window-rule-commands]
 ==== What a rule can run
