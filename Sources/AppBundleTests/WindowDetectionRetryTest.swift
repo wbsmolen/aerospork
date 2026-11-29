@@ -162,6 +162,23 @@ final class WindowDetectionRetryTest: XCTestCase {
         assertEquals(window.titleReads, 1)
     }
 
+    /// The regex backtracks on the main actor against text the app chose, so it sees a bounded prefix.
+    func testATitleRuleReadsABoundedPrefixOfTheTitle() async throws {
+        setUpWorkspacesForTests()
+        var byTitle = WindowDetectedCallbackMatcher()
+        byTitle.windowTitleRegexSubstring = try Regex("needle")
+        let rule = WindowDetectedCallback(matcher: byTitle, rawRun: [])
+        let window = TestWindow.new(id: 1, parent: focus.workspace.rootTilingContainer)
+        let limit = WindowDetectedCallback.matchedTextLimit
+        let inside = String(repeating: "x", count: limit - 6) + "needle"
+        let atTheLimit = try await rule.matches(window, title: { inside })
+        let pastTheLimit = try await rule.matches(window, title: { "x" + inside })
+        let farPast = try await rule.matches(window, title: { String(repeating: "x", count: limit) + "needle" })
+        XCTAssertTrue(atTheLimit)
+        XCTAssertFalse(pastTheLimit, "the needle ends past the limit")
+        XCTAssertFalse(farPast)
+    }
+
     /// A status bar asks what is on screen all the time, and that isn't anyone changing a layout.
     func testOnlyQueriesLeaveARestoreRunning() {
         for query in ["list-windows --all", "list-workspaces --all", "list-monitors", "list-apps", "config --major-keys"] {

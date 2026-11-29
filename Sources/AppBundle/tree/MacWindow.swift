@@ -398,18 +398,23 @@ private func onWindowDetected(_ window: Window, onlyStartupRules: Bool) async th
 }
 
 extension WindowDetectedCallback {
+    /// How much of a title or an app name a rule's regex reads. Swift's `Regex` backtracks, the match
+    /// runs on the main actor, and the text is whatever the app sets: a long enough title against a
+    /// pattern like `(a+)+$` would stall the window manager.
+    static let matchedTextLimit = 1024
+
     @MainActor
     func matches(_ window: Window, title: () async throws -> String) async throws -> Bool {
         if let startupMatcher = matcher.duringAeroSporkStartup, startupMatcher != isStartup {
             return false
         }
-        if let regex = matcher.windowTitleRegexSubstring, !(try await title()).contains(regex) {
+        if let regex = matcher.windowTitleRegexSubstring, !(try await title()).prefix(Self.matchedTextLimit).contains(regex) {
             return false
         }
         if let appId = matcher.appId, appId != window.app.bundleId {
             return false
         }
-        if let regex = matcher.appNameRegexSubstring, !(window.app.name ?? "").contains(regex) {
+        if let regex = matcher.appNameRegexSubstring, !(window.app.name ?? "").prefix(Self.matchedTextLimit).contains(regex) {
             return false
         }
         if let workspace = matcher.workspace, workspace != window.nodeWorkspace?.name {

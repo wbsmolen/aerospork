@@ -1511,6 +1511,9 @@ a|
 Some apps set the window title after the window opens. A rule with `if.window-title-regex-substring`
 does not match those windows. Match them with `if.app-id`.
 
+The two regex conditions read only the first 1024 characters of the title or the app name, so a long
+title cannot slow down every window rule.
+
 ==== Examples
 
 * Send apps to workspaces:
