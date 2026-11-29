@@ -24,7 +24,7 @@ fi
 ./.deps/swiftlint/swiftlint lint --quiet
 
 command -v shellcheck > /dev/null || { echo "!!! Install shellcheck first: brew install shellcheck"; exit 1; }
-shellcheck -S warning ./*.sh script/*.sh script/git-hooks/*
+shellcheck -S warning ./*.sh script/*.sh script/git-hooks/* script/e2e/*.sh
 # A cache prefix under .build, so the check leaves no __pycache__ in script/ to fail the tree check.
 PYTHONPYCACHEPREFIX=.build/pycache python3 -m py_compile script/*.py
 python3 script/release-notes-html.py --self-check

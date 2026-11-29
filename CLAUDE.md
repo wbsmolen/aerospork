@@ -20,6 +20,7 @@ AEROSPORK_SWIFT=xcrun ./build-debug-app.sh     # .debug/AeroSpork-Debug.app (nee
 ./launch-debug-app.sh                          # open that bundle
 ./run-debug.sh                                 # run the bare binary .debug/aerosporkApp
 ./run-cli.sh <args>                            # the debug CLI
+./run-e2e.sh --list                            # live e2e tier, on request only: it takes over every window
 ./build-docs.sh                                # .site/ and .man/
 ./build-shell-completion.sh                    # regenerate shell-completion/
 ./build-release.sh --build-version X.Y.Z       # .release/, Release configuration
