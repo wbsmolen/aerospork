@@ -419,17 +419,87 @@ on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 # on-focus-changed = ['move-mouse window-lazy-center']
 ----
 
-To tell a status bar about a workspace change, run a shell command with `exec-and-forget`. The
-command gets `AEROSPORK_FOCUSED_WORKSPACE` and `AEROSPORK_PREV_WORKSPACE`:
+To run a shell command, use `exec-and-forget`. A command that `on-focused-workspace-changed` runs gets
+`AEROSPORK_FOCUSED_WORKSPACE` and `AEROSPORK_PREV_WORKSPACE`, and one that `on-mode-changed` runs
+gets `AEROSPORK_MODE` and `AEROSPORK_PREV_MODE`:
 
 [source,toml]
 ----
-on-focused-workspace-changed = ['exec-and-forget sketchybar --trigger aerospork_workspace_change FOCUSED_WORKSPACE=$AEROSPORK_FOCUSED_WORKSPACE']
+# Keep a log of the workspaces you switch to
+on-focused-workspace-changed = ['exec-and-forget echo "$AEROSPORK_FOCUSED_WORKSPACE" >> ~/workspace-history.log']
 ----
 
-The goodies page has the complete
-xref:./goodies.adoc#show-aerospork-workspaces-in-sketchybar[Sketchybar recipe].
-<<event-callbacks>> describes each callback.
+Each callback starts a process for each event. A status bar that redraws on every change does
+better with one long-lived `aerospork subscribe`. See <<status-bar>>. <<event-callbacks>> describes
+each callback.
+
+[#status-bar]
+=== Build a status bar
+
+A status bar shows the workspaces, which one has the focus, and often the binding mode. Read that
+state from one long-lived xref:commands.adoc#subscribe[`aerospork subscribe`]. A bar that runs
+`list-workspaces` on a timer, or from a callback, starts a process for each redraw and is still late.
+
+. Start the stream with the events that the bar draws:
++
+[source,shell]
+----
+aerospork subscribe focused-workspace-changed workspace-windows-changed mode-changed
+----
+. Draw the whole bar from the first line, `snapshot`. It holds the mode, the focused workspace,
+  window and monitor, each monitor with the workspace it shows, and each workspace with its windows.
+. Apply each line after it to what you drew. Each line is one JSON object. Check that its `version`
+  is `1`, and skip an event or a field that you do not know: AeroSpork can add either without a
+  new version.
+. When the stream ends, start it again, and draw again from the new snapshot. The stream ends when
+  AeroSpork quits or restarts, when `aerospork enable off` turns window management off, and when the
+  bar stops reading, because AeroSpork drops a reader that falls behind.
+
+The events, and what a bar does with each:
+
+[cols="1,2"]
+|===
+|Event |Use it to
+
+|`focused-workspace-changed` |Move the highlight to the workspace you switched to.
+|`workspace-windows-changed` |Show which workspaces are empty, or the apps on each one.
+|`focus-changed` |Show the focused window.
+|`focused-monitor-changed` |Mark the monitor that has the focus.
+|`mode-changed` |Show the binding mode, for example while `resize` is on.
+|`window-detected` |React to a new window, after the window rules placed it.
+|`window-layout-changed` |Redraw a layout or sticky indicator: a window was tiled or floated, made
+sticky or not, or its container changed layout or orientation.
+|===
+
+The xref:commands.adoc#subscribe[subscribe page] lists the fields of each event.
+
+For a value that no event carries, run one query when an event says that it changed, not on a
+timer. These format variables are for status bars and scripts:
+
+* `%{window-x}`, `%{window-y}`, `%{window-width}` and `%{window-height}`: the frame of a window, in
+  points. They are empty for a window that is not on screen.
+* `%{window-is-scratchpad}`: true for a window in the scratchpad, put away or called up.
+  `aerospork list-windows --scratchpad` lists those windows. A window that is put away is on no
+  workspace, so no other listing shows it.
+* `%{monitor-uuid}`: the UUID of a monitor. It stays the same across restarts and docks.
+  `%{monitor-id}`, and the `monitor-id` of the events, number the monitors from left to right, so
+  they change when you rearrange them.
+
+For example, `aerospork list-windows --focused --format '%{window-layout} %{window-is-sticky}'`
+prints the layout of the focused window, and `aerospork list-windows --scratchpad --format
+'%{app-name}'` the apps in the scratchpad.
+
+A value can come from an app, such as a window title. `--format` prints each control character in
+it as `�` (U+FFFD), so a title cannot add a line to the output that a script reads. `--json`
+escapes the characters instead.
+
+The CLI reaches AeroSpork through a socket in the temporary folder of your account,
+`$(getconf DARWIN_USER_TEMP_DIR)com.wbs.aerospork.sock`, which no other account can write.
+AeroSpork still listens on the old path, `/tmp/com.wbs.aerospork-<user>.sock`, for scripts that
+name it. What goes over the socket is not a stable interface, so read the events through the CLI.
+
+The goodies page has a complete
+xref:./goodies.adoc#show-aerospork-workspaces-in-sketchybar[SketchyBar recipe] on `subscribe`.
 
 [#proper-monitor-arrangement]
 === Arrange monitors so off-screen windows stay off screen
@@ -1596,6 +1666,10 @@ on-mode-changed = ['exec-and-forget sketchybar --trigger aerospork_mode_change M
 ----
 
 A `mode` command inside the callback changes the mode, but does not start the callback again.
+
+In the Settings window, the "Binding mode changed" section of the Events pane edits
+`on-mode-changed`. A status bar can also read the `mode-changed` event of `aerospork subscribe`,
+which starts no process for each change. See <<status-bar>>.
 
 [#exec-on-workspace-change-callback]
 ==== exec-on-workspace-change (deprecated)
