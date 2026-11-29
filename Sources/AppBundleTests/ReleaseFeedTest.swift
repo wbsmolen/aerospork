@@ -51,4 +51,46 @@ final class ReleaseFeedTest: XCTestCase {
         XCTAssertLessThan(compare.lowerBound, upload.lowerBound)
         XCTAssertLessThan(verify.lowerBound, upload.lowerBound)
     }
+
+    /// Xcode reads the pins of the workspace, not of the local package, and with no pins it resolves afresh,
+    /// so a moved upstream tag would put other code into a signed release with no error.
+    func testTheReleaseBuildsOnlyThePinnedPackageRevisions() throws {
+        XCTAssertTrue(try readRepoFile("generate.sh").contains(
+            "cp Package.resolved aerospork.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
+        ))
+        let script = try readRepoFile("build-release.sh")
+        let build = try XCTUnwrap(script.range(of: "xcodebuild-pretty .release/xcodebuild.log"))
+        let check = try XCTUnwrap(script.range(of: "SourcePackages/workspace-state.json"))
+        XCTAssertLessThan(build.lowerBound, check.lowerBound)
+        for flag in ["-onlyUsePackageVersionsFromResolvedFile", "-disableAutomaticPackageResolution", "--only-use-versions-from-resolved-file"] {
+            XCTAssertTrue(script.contains(flag), flag)
+        }
+    }
+
+    /// The cask and the appcast attest to bytes. They must be this build's, not whatever GitHub served, and a
+    /// re-run must never replace an asset that someone may have changed in between.
+    func testPublishingNeverReplacesAnAssetAndTheCaskHashesTheLocalZip() throws {
+        let script = try readRepoFile("script/publish-release.sh")
+        XCTAssertFalse(script.contains("--clobber"))
+        let assetCheck = try XCTUnwrap(script.range(of: #"cmp -s "$work_dir/existing-asset/$name" "$artifact""#))
+        let tag = try XCTUnwrap(script.range(of: #"git tag -a "v$build_version""#))
+        XCTAssertLessThan(assetCheck.lowerBound, tag.lowerBound)
+        let distCheck = try XCTUnwrap(script.range(of: #"cmp -s "$published_dist" "$dist_zip""#))
+        let deploy = try XCTUnwrap(script.range(of: "./script/deploy-site.sh"))
+        XCTAssertLessThan(distCheck.lowerBound, deploy.lowerBound)
+        XCTAssertTrue(script.contains(#"--zip-file "$dist_zip""#), "the cask must hash the local zip")
+        XCTAssertTrue(try readRepoFile("script/build-brew-cask.sh").contains("--zip-file) zip_file="))
+    }
+
+    /// `--arch-only` is a smoke check. Without it the build stays universal and notarized: those are what ship.
+    func testOnlyTheSmokeBuildSkipsNotarizationAndTheUniversalBinary() throws {
+        let script = try readRepoFile("build-release.sh")
+        XCTAssertTrue(script.contains("arch_only=false\n"))
+        XCTAssertTrue(script.contains("swift_arch_flags=(--arch arm64 --arch x86_64)\n"))
+        XCTAssertTrue(script.contains("""
+            if ! "$arch_only"; then
+                check-universal-binary .release/AeroSpork.app/Contents/MacOS/AeroSpork
+            """))
+        XCTAssertTrue(script.contains("else\n    notarize .release/AeroSpork.app\nfi\n"))
+    }
 }

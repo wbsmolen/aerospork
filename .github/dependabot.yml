@@ -1,0 +1,13 @@
+# Version updates. Security updates are on in the repository settings; these name the packages
+# that move with no advisory: Sparkle and TOMLKit (Package.swift, Package.resolved) and the
+# documentation gems (Gemfile, Gemfile.lock).
+version: 2
+updates:
+  - package-ecosystem: swift
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: bundler
+    directory: /
+    schedule:
+      interval: monthly
