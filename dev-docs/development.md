@@ -36,6 +36,19 @@ Use the Xcode that matches your macOS version, and build through Xcode's toolcha
 > on the TOMLKit manifest, which is why it is opt-in. If a build makes no progress for a minute, stop
 > it, unset `AEROSPORK_SWIFT=swiftly`, and check that step 2 selected the Xcode for your macOS.
 
+`script/setup.sh` sources `script/preflight-toolchain.sh`, so every script checks the toolchain
+first, in under a second, and stops with the fix when one of these is true:
+
+- No developer directory is selected, or it is the Command Line Tools and not Xcode.
+- The selected Xcode has no usable macOS SDK, or its SDK is older than the running macOS.
+- `AEROSPORK_SWIFT=swiftly` on a beta macOS (a build number that ends in a letter).
+- `swift --version` fails, or its major.minor is not the one in `.swift-version`. `TOOLCHAINS` can
+  cause this too.
+
+A script that passes exports `AEROSPORK_PREFLIGHT_DONE`, so the scripts it runs do not check again.
+When a new Xcode ships a newer Swift on purpose, update `.swift-version`. To skip the check for a
+toolchain you know works, set `AEROSPORK_SKIP_PREFLIGHT=1`.
+
 ## Dependencies
 
 Xcode is the only thing you must install. The scripts download the rest.
