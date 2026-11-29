@@ -78,37 +78,42 @@ public struct ConfigurationWindow: View {
             }
             tabs
         }
+        // The window's minimum size is the content's, which SwiftUI measures at zero width. A banner's
+        // text wraps without limit, so at zero width it stood one letter per line, and the window
+        // grew past the bottom of the screen whenever one showed. Measure it at the narrowest the
+        // window can be instead.
+        .frame(minWidth: 780)
     }
 
     private var tabs: some View {
         TabView(selection: $selectedPaneID) {
             GeneralSettingsTab(viewModel: viewModel)
-                .disabled(viewModel.hasPendingRawEdits)
+                .settingsLocked(viewModel.hasPendingRawEdits)
                 .tabItem { paneLabel(.general) }
                 .tag(SettingsPane.general.rawValue)
 
             GapsSettingsTab(viewModel: viewModel)
-                .disabled(viewModel.hasPendingRawEdits)
+                .settingsLocked(viewModel.hasPendingRawEdits)
                 .tabItem { paneLabel(.gaps) }
                 .tag(SettingsPane.gaps.rawValue)
 
             KeyBindingsTab(viewModel: viewModel)
-                .disabled(viewModel.hasPendingRawEdits)
+                .settingsLocked(viewModel.hasPendingRawEdits)
                 .tabItem { paneLabel(.keys) }
                 .tag(SettingsPane.keys.rawValue)
 
             WorkspacesMonitorsTab(viewModel: viewModel)
-                .disabled(viewModel.hasPendingRawEdits)
+                .settingsLocked(viewModel.hasPendingRawEdits)
                 .tabItem { paneLabel(.monitors) }
                 .tag(SettingsPane.monitors.rawValue)
 
             CallbacksTab(viewModel: viewModel)
-                .disabled(viewModel.hasPendingRawEdits)
+                .settingsLocked(viewModel.hasPendingRawEdits)
                 .tabItem { paneLabel(.events) }
                 .tag(SettingsPane.events.rawValue)
 
             WindowRulesTab(viewModel: viewModel)
-                .disabled(viewModel.hasPendingRawEdits)
+                .settingsLocked(viewModel.hasPendingRawEdits)
                 .tabItem { paneLabel(.windowRules) }
                 .tag(SettingsPane.windowRules.rawValue)
 

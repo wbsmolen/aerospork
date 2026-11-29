@@ -168,7 +168,10 @@ final class UIChromeConsistencyTest: XCTestCase {
         for read in ["viewModel.raw\\b", "viewModel.rawToml\\b", "rawTomlEdited"] {
             XCTAssertNil(source.range(of: read, options: .regularExpression), "ConfigurationWindow reads \(read)")
         }
-        XCTAssertTrue(source.contains(".disabled(viewModel.hasPendingRawEdits)"), "the structured panes lost their lock")
+        XCTAssertEqual(
+            source.components(separatedBy: ".settingsLocked(viewModel.hasPendingRawEdits)").count - 1, 6,
+            "a structured pane lost its lock, or took a bare .disabled, which stops the wheel too",
+        )
     }
 
     /// The product voice keeps the em dash for the rare interruption nothing else handles

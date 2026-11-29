@@ -505,6 +505,15 @@ the details.
 The panes share navigation, but not one layout. Forms use grouped native controls. Collections use
 inset tables and the shared action bar.
 
+**Rule.** While Raw TOML has edits that are not applied, the other panes are locked with
+`settingsLocked`, never a bare `.disabled`. The window content keeps `.frame(minWidth: 780)` around
+its banners. **Reason.** A disabled Form, table or text editor drops the scroll wheel, so
+`settingsLocked` moves the scroll view under the pointer itself while a locked pane is on screen. A
+scroll view around the pane would not do: a table inside one collapsed to a few rows. The window's
+minimum size is its content's, which SwiftUI measures at zero width, where a banner's text wraps one
+letter per line, and the window grew past the bottom of the screen. **Test.**
+`LockedPaneScrollTest`, `UIChromeConsistencyTest.testTheWindowDoesNotReadTheRawBuffer`.
+
 ### Shared chrome
 
 **Rule.** `SettingsChrome.swift` holds every shared control of the Settings window, and is the only
