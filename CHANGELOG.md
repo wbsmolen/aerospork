@@ -15,6 +15,19 @@ How to write this file. script/publish-release.sh reads the section of the versi
 - Do not reword a published section. The GitHub release and the appcast keep their own copies. Fix only a factual error.
 -->
 
+## 1.6.1 (2026-11-29)
+
+Settings panes that are locked while Raw TOML has edits you have not applied now scroll, and a banner no longer makes the Settings window taller than the screen.
+
+### Changed
+
+- The update framework is updated to Sparkle 2.10.1, which fixes delta updates on macOS 27.
+
+### Fixed
+
+- A Settings pane that is locked while Raw TOML has edits you have not applied scrolls with the wheel or trackpad again, so you can read all of it.
+- A banner at the top of the Settings window, such as the one about edits you have not applied, no longer makes the window taller than the screen.
+
 ## 1.6.0 (2026-11-29)
 
 AeroSpork no longer quits on first launch: it waits in the menu bar for Accessibility access and starts by itself, and Settings can now change the modifier, the workspaces and more of what you used to edit in the config file.

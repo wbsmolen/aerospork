@@ -228,6 +228,72 @@ extension View {
     func settingsHitTarget() -> some View {
         contentShape(Rectangle().inset(by: -5))
     }
+
+    /// Locks a pane and keeps it readable. `.disabled` keeps clicks, keyboard focus and VoiceOver off
+    /// the controls, but a disabled Form, table or text editor also drops the scroll wheel, so the
+    /// bottom of a long pane was out of reach. So while a locked pane is on screen, a wheel event in
+    /// its window moves the outermost view under the pointer that has more to show, disabled or not.
+    /// Not a scroll view around the pane: a table inside one collapsed to a few rows. No momentum,
+    /// which a locked pane can live without.
+    func settingsLocked(_ locked: Bool) -> some View {
+        modifier(LockedPane(locked: locked))
+    }
+}
+
+private struct LockedPane: ViewModifier {
+    let locked: Bool
+    @State private var onScreen = false
+    @State private var monitor: Any?
+
+    func body(content: Content) -> some View {
+        content
+            .disabled(locked)
+            .onAppear { onScreen = true; update() }
+            .onDisappear { onScreen = false; update() }
+            .onChange(of: locked) { _ in update() }
+    }
+
+    private func update() {
+        if locked, onScreen, monitor == nil {
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+                Self.scroll(event) ? nil : event
+            }
+        } else if !(locked && onScreen), let installed = monitor {
+            NSEvent.removeMonitor(installed)
+            monitor = nil
+        }
+    }
+
+    @MainActor private static func scroll(_ event: NSEvent) -> Bool {
+        guard let root = event.window?.contentView else { return false }
+        return scrollOutermostView(
+            in: root,
+            at: root.convert(event.locationInWindow, from: nil),
+            deltaY: event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : 10),
+        )
+    }
+}
+
+/// Moves the outermost scroll view under `point` that has more to show by a wheel's `deltaY`, as a
+/// wheel would: negative is down. False when there is none, so the event goes on as usual.
+@MainActor func scrollOutermostView(in root: NSView, at point: NSPoint, deltaY: CGFloat) -> Bool {
+    func outermostScrollable(in view: NSView) -> NSScrollView? {
+        if view.isHidden { return nil }
+        if let scrollView = view as? NSScrollView, let document = scrollView.documentView,
+           scrollView.convert(scrollView.bounds, to: root).contains(point),
+           document.frame.height > scrollView.contentSize.height + 1
+        {
+            return scrollView
+        }
+        return view.subviews.lazy.compactMap(outermostScrollable).first
+    }
+    guard let scrollView = outermostScrollable(in: root), let document = scrollView.documentView else { return false }
+    let clip = scrollView.contentView
+    var origin = clip.bounds.origin
+    origin.y = min(max(origin.y + deltaY * (document.isFlipped ? -1 : 1), 0), document.frame.height - scrollView.contentSize.height)
+    clip.scroll(to: origin)
+    scrollView.reflectScrolledClipView(clip)
+    return true
 }
 
 /// Posts a VoiceOver announcement for state that changes without a focus move — the detail strip

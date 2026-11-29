@@ -27,7 +27,7 @@ let package = Package(
         // mechanism to inherit, and a window manager that silently goes stale is worse than one
         // that asks. Ships as a prebuilt XCFramework, hence the extra signing steps in
         // build-release.sh.
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.9.4"),
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
     ],
     // Targets are the basic building blocks of a package, defining a module or a test suite.
     // Targets can depend on other targets in this package and products from dependencies.
