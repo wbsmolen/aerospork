@@ -182,19 +182,43 @@ says `AEROSPACE_` or runs `aerospace`, and writes a warning that names the line.
   `if.during-aerospace-startup` as `if.during-aerospork-startup`.
 . Save the file. AeroSpork loads it at once.
 
-Other differences:
+What carries over:
 
-* `config-version`, `auto-reload-config` and `focus-follows-mouse` have no AeroSpork equivalent.
-  AeroSpork reports these keys and ignores them. It does not reject the file. A saved config always
-  reloads by itself.
+* xref:commands.adoc#swap[swap] trades the focused window with another.
+* xref:commands.adoc#subscribe[subscribe] prints a line of JSON for each event, for a status bar.
+  Its event names and fields are those that its page lists, so check a script against it. See
+  <<status-bar>>.
 * AeroSpork runs `on-mode-changed`, and sets `AEROSPORK_MODE` and `AEROSPORK_PREV_MODE` for its
   commands. See <<on-mode-changed-callback>>.
-* A window rule can run only the commands that <<window-rule-commands>> lists.
 * `persistent-workspaces` works as it does in AeroSpace, and so does `workspaces`. See
   <<persistent-workspaces>>.
-* The first time AeroSpork starts with a config in the v1 spelling (bindings under
-  `[mode.main.binding]`), it rewrites the file in the v2 spelling and keeps the original as
-  `<name>.pre-v2`. The comments survive only in the `.pre-v2` copy. See <<config-v2>>.
+
+What AeroSpork adds:
+
+* <<sticky-windows,Sticky windows>>, which stay on screen on every workspace of their monitor.
+* The <<scratchpad,scratchpad>>, for a window that you call up on any workspace.
+* A window rule can also run `fullscreen on`, `sticky on`, `move-node-to-monitor` and
+  `move-node-to-scratchpad`. A rule can run only the commands that <<window-rule-commands>> lists.
+* Pins by monitor UUID, which tell two identical monitors apart. See
+  <<pin-a-workspace-to-a-monitor>>.
+* Windows keep their workspace, their monitor and their place in the tree across a restart of
+  AeroSpork. See <<workspace-memory>>.
+
+What AeroSpork does not have:
+
+* `focus-follows-mouse`. AeroSpork reports the key and ignores it. So do `config-version` and
+  `auto-reload-config`, and AeroSpork does not reject the file for them. A saved config always
+  reloads by itself.
+* A swipe app written for AeroSpace. Such an app connects to the AeroSpace socket, so it never
+  reaches AeroSpork. Bind the gestures to the CLI instead, as
+  xref:./goodies.adoc#use-trackpad-gestures-to-switch-workspaces[the goodies page] shows.
+* The shell-like commands of AeroSpace, such as `echo`, `eval`, `test` and `true`. Run a shell
+  command with xref:commands.adoc#exec-and-forget[exec-and-forget] instead.
+
+The first time AeroSpork starts with a config in the v1 spelling (bindings under
+`[mode.main.binding]`), it rewrites the file in the v2 spelling and keeps the original as
+`<name>.pre-v2`. An import does the same. The comments survive only in the `.pre-v2` copy. See
+<<config-v2>>.
 
 [#pin-a-workspace-to-a-monitor]
 === Pin a workspace to a monitor
