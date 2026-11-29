@@ -56,24 +56,32 @@ and work the same way. The table lists only the differences.
 | Third-party dependencies | 4 | **2** |
 | Config schema | one syntax | v2 shorthand, older syntax still parses |
 | Windows keep their workspace across a restart | ❌ | ✅ &nbsp;with their monitor and layout |
-| Command surface | **larger** | smaller |
+| Scratchpad and sticky windows | ❌ | ✅ |
+| Command surface | **larger** &nbsp;also shell-like `test`, `eval`, `echo` | smaller |
 | Maturity | **public beta, larger community** | younger fork |
 
 <sub>Upstream column checked against
 AeroSpace <code>main</code> on 2026-07-29: its README
 says AeroSpace "will never provide a GUI for configuration" and that "it's not notarized", its
 <code>Package.swift</code> declares four dependencies, and its guide documents monitor patterns as
-main/secondary/number/regex only.</sub>
+main/secondary/number/regex only. Its command reference, checked on 2026-11-29, has <code>swap</code>
+and <code>subscribe</code>, and no scratchpad or sticky command.</sub>
 
 ## Coming from AeroSpace
 
 AeroSpork is a fork, not a drop-in replacement. Configs and scripts need small edits:
 
-- Copy your config to `~/.aerospork.toml`. AeroSpork does not read `~/.aerospace.toml`, and with no
-  AeroSpork config it runs its default config with no message.
-- Rename `AEROSPACE_*` variables to `AEROSPORK_*`, and the `aerospace` CLI to `aerospork`.
+- AeroSpork does not read `~/.aerospace.toml`. With no AeroSpork config, it runs its default config,
+  and Settings offers to import yours: **Import config** copies it to `~/.aerospork.toml`, renames
+  the `AEROSPACE_*` variables to `AEROSPORK_*` and the `aerospace` CLI to `aerospork`, and leaves
+  the original as it is.
 - A config in the v1 spelling (`[mode.main.binding]`) is rewritten in the v2 spelling on first start.
   The original, with its comments, stays next to it as `<name>.pre-v2`.
+- `swap`, `subscribe` and `on-mode-changed` exist, so bindings and status-bar scripts carry over.
+  Check a `subscribe` script against the event names on its man page.
+- Still absent: `focus-follows-mouse` (reported and ignored), the shell-like commands such as `test`
+  and `eval`, and swipe apps written for AeroSpace, which connect to its socket and never reach
+  AeroSpork.
 
 [Switch from AeroSpace](https://aerospork.app/docs/guide.html#coming-from-aerospace) in the guide
 lists every difference.

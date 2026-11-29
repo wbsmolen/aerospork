@@ -38,10 +38,11 @@ Homebrew's completions: https://docs.brew.sh/Shell-Completion
   The other zip, `AeroSpork-<version>.zip`, is the update archive. It holds only the app.
 . Open the zip. Finder unpacks it to a folder named `aerospork-v<version>`.
 . Move `AeroSpork.app` from that folder to `/Applications`.
-. Optional: to use the CLI, link it onto your `PATH`. Open Settings > General, and click Install
-  next to Command-line tool. macOS asks for an administrator password. To make the link by hand
-  instead: `/usr/local/bin` belongs to root, and a new Apple silicon Mac does not have it, so use
-  `sudo`:
+. Optional: to use the CLI, link it onto your `PATH`. Open Settings > General, and click Install…
+  next to Command-line tool, under About. macOS asks for an administrator password, and AeroSpork
+  links `aerospork` into `/usr/local/bin`. The row shows only while neither `/usr/local/bin` nor
+  `/opt/homebrew/bin` has an `aerospork`. To make the link by hand instead: `/usr/local/bin`
+  belongs to root, and a new Apple silicon Mac does not have it, so use `sudo`:
 +
 [source,bash]
 ----
@@ -105,20 +106,36 @@ With no config of your own, AeroSpork runs the <<default-config,default config>>
   the accordion layout.
 . Press `alt-shift-2` to send the focused window to workspace 2. Press `alt-2` to go there, and
   `alt-1` to go back.
+. Press `alt-shift-enter` to make the focused window trade places with the next one. The focus goes
+  along, so press it again to keep moving the window.
 
-The comments of the default config list every binding that it generates. The menu bar icon shows
-the workspace on each monitor.
+The default config also binds `alt-shift-s` to make a window <<sticky-windows,sticky>>, and
+`alt-shift-minus` and `alt-backtick` to put a window in the <<scratchpad,scratchpad>> and call it up.
+Its comments list every binding that it generates. The menu bar icon shows the workspace on each
+monitor.
+
+You can also drag a tile by its title bar onto another tile to swap the two, and drag the edge of a
+tile to resize it. See <<mouse>>.
 
 [#configuring-aerospork]
 === Make the config yours
 
-The default config lives inside the app, and AeroSpork does not change it. To change a key, copy the
-default config to your home folder and edit the copy:
+The default config lives inside the app, and AeroSpork does not change it. The quickest way to a
+config of your own is the <<open-settings,Settings window>>: the first change you make there creates
+`~/.aerospork.toml`, a copy of the default config with your change in it.
+
+To edit the file by hand instead, copy the default config to your home folder and edit the copy:
 
 [source,shell]
 ----
 cp /Applications/AeroSpork.app/Contents/Resources/default-config.toml ~/.aerospork.toml
+chmod 600 ~/.aerospork.toml
 ----
+
+A config can hold secrets in `[exec.env-vars]`. A config that AeroSpork creates, from Settings or
+from an import, only your account can read. A copy that you make with `cp` is usually readable by
+every account of the Mac, so the `chmod` makes it private too. AeroSpork does not change the mode
+of a config that exists.
 
 When you save the file, AeroSpork loads it at once. You do not need to restart AeroSpork or run
 `reload-config`.
@@ -182,19 +199,72 @@ says `AEROSPACE_` or runs `aerospace`, and writes a warning that names the line.
   `if.during-aerospace-startup` as `if.during-aerospork-startup`.
 . Save the file. AeroSpork loads it at once.
 
-Other differences:
+What carries over:
 
-* `config-version`, `auto-reload-config` and `focus-follows-mouse` have no AeroSpork equivalent.
-  AeroSpork reports these keys and ignores them. It does not reject the file. A saved config always
-  reloads by itself.
+* xref:commands.adoc#swap[swap] trades the focused window with another.
+* xref:commands.adoc#subscribe[subscribe] prints a line of JSON for each event, for a status bar.
+  Its event names and fields are those that its page lists, so check a script against it. See
+  <<status-bar>>.
 * AeroSpork runs `on-mode-changed`, and sets `AEROSPORK_MODE` and `AEROSPORK_PREV_MODE` for its
   commands. See <<on-mode-changed-callback>>.
-* A window rule can run only the commands that <<window-rule-commands>> lists.
 * `persistent-workspaces` works as it does in AeroSpace, and so does `workspaces`. See
   <<persistent-workspaces>>.
-* The first time AeroSpork starts with a config in the v1 spelling (bindings under
-  `[mode.main.binding]`), it rewrites the file in the v2 spelling and keeps the original as
-  `<name>.pre-v2`. The comments survive only in the `.pre-v2` copy. See <<config-v2>>.
+
+What AeroSpork adds:
+
+* <<sticky-windows,Sticky windows>>, which stay on screen on every workspace of their monitor.
+* The <<scratchpad,scratchpad>>, for a window that you call up on any workspace.
+* A window rule can also run `fullscreen on`, `sticky on`, `move-node-to-monitor` and
+  `move-node-to-scratchpad`. A rule can run only the commands that <<window-rule-commands>> lists.
+* Pins by monitor UUID, which tell two identical monitors apart. See
+  <<pin-a-workspace-to-a-monitor>>.
+* Windows keep their workspace, their monitor and their place in the tree across a restart of
+  AeroSpork. See <<workspace-memory>>.
+
+What AeroSpork does not have:
+
+* `focus-follows-mouse`. AeroSpork reports the key and ignores it. So do `config-version` and
+  `auto-reload-config`, and AeroSpork does not reject the file for them. A saved config always
+  reloads by itself.
+* A swipe app written for AeroSpace. Such an app connects to the AeroSpace socket, so it never
+  reaches AeroSpork. Bind the gestures to the CLI instead, as
+  xref:./goodies.adoc#use-trackpad-gestures-to-switch-workspaces[the goodies page] shows.
+* The shell-like commands of AeroSpace, such as `echo`, `eval`, `test` and `true`. Run a shell
+  command with xref:commands.adoc#exec-and-forget[exec-and-forget] instead.
+
+The first time AeroSpork starts with a config in the v1 spelling (bindings under
+`[mode.main.binding]`), it rewrites the file in the v2 spelling and keeps the original as
+`<name>.pre-v2`. An import does the same. The comments survive only in the `.pre-v2` copy. See
+<<config-v2>>.
+
+[#change-mod-and-workspaces]
+=== Change the modifier and the workspaces
+
+`mod` and `workspaces` generate most bindings: the focus and move keys from `mod`, and two keys for
+each workspace. <<generated-bindings>> lists them.
+
+To change them in the Settings window:
+
+. Open the Settings window, and select the Keys pane.
+. Select the `main` mode. The bar above the list of bindings shows "Generate with" and
+  "Workspaces".
+. Pick a modifier in "Generate with". "Nothing" removes `mod`, and then AeroSpork generates no
+  bindings, so every binding is one that you write.
+. Click Edit… next to Workspaces. Type a name, such as `dev`, or a range, such as `1-9`, in each
+  row. Click "Add workspace" for another row.
+. To give a workspace a key other than the first character of its name, type the key in the field
+  next to the name. A range takes no key.
+
+The list of bindings follows each change at once. A problem, such as two workspaces with the same
+key, shows in red under the bar.
+
+To change them in the config:
+
+[source,toml]
+----
+mod = 'ctrl-alt'
+workspaces = ['1-5', 'dev', { name = 'docs', key = 'o' }]  # docs gets ctrl-alt-o
+----
 
 [#pin-a-workspace-to-a-monitor]
 === Pin a workspace to a monitor
@@ -288,6 +358,48 @@ To do the same in the Settings window:
 
 To match by app name, window title or workspace, see <<on-window-detected-callback>>.
 
+[#restore-apps-after-logout]
+=== Put apps back after a logout or a restart of the Mac
+
+A restart of AeroSpork keeps every window where it was. A logout or a restart of the Mac does not:
+macOS gives each window a new ID, so AeroSpork no longer knows it and places it by where it is on
+the screen. See <<workspace-memory>>. Write down where your apps belong, and AeroSpork puts them
+there after each login:
+
+. Make AeroSpork start at login: in the General pane of the Settings window, turn on "Start AeroSpork
+  at login", or set `start-at-login = true`.
+. Pin each workspace that belongs on a monitor, so that the workspace goes back to it. See
+  <<pin-a-workspace-to-a-monitor>>.
+. Write a window rule for each app that has a home:
++
+[source,toml]
+----
+[on-window]
+'com.apple.mail' = 'move-node-to-workspace 3'
+'com.tinyspeck.slackmacgap' = 'move-node-to-workspace 4'
+'com.apple.Music' = 'move-node-to-monitor secondary'
+----
+
+These rules run on each window that AeroSpork does not know yet: after a login, the windows that are
+open when AeroSpork starts, and each window that an app opens later. On a restart of AeroSpork alone
+they do not run again, so a window that you moved by hand stays where you put it.
+
+For a rule that you want only at login, and not for a window that you open later, add
+`if.during-aerospork-startup = true`. In the Window Rules pane, set "Startup timing" to Startup. Such
+a rule runs only on the windows that are open when AeroSpork starts, and it runs on each start, so
+it also moves a window that AeroSpork remembers:
+
+[source,toml]
+----
+[[on-window-detected]]
+    if.app-id = 'com.google.Chrome'
+    if.during-aerospork-startup = true
+    run = 'move-node-to-workspace 2'
+----
+
+A rule puts a window on a workspace or a monitor. The split sizes and the order of the tiles from
+before the logout do not come back.
+
 [#sticky-windows]
 === Keep a window on every workspace
 
@@ -313,6 +425,9 @@ rule matches the picture-in-picture windows of Chrome and Firefox by their title
     if.window-title-regex-substring = '^picture.in.picture$'
     run = 'sticky on'
 ----
+
+In the Settings window, add the rule in the Window Rules pane: type the title in "Window title", and
+turn on "Sticky: on every workspace its monitor shows".
 
 A sticky window is a floating window. Tile it, or move it with `move-node-to-workspace` or
 `move-node-to-monitor`, and it stops being sticky. A minimized sticky window, or one of a hidden app,
@@ -348,6 +463,13 @@ alt-shift-backtick = 'scratchpad --app-bundle-id com.apple.Terminal'
     run = 'move-node-to-scratchpad'
 ----
 
+To make the same dropdown terminal in the Settings window:
+
+. In the Window Rules pane, add a rule, click "Choose app…", select Terminal, and turn on "Or put it
+  in the scratchpad".
+. In the Keys pane, record `alt-shift-backtick` in the shortcut field at the bottom, type
+  `scratchpad --app-bundle-id com.apple.Terminal` as the command, and click Add.
+
 Switching to the app of a window in the scratchpad, for example with cmd-tab, also calls the window up,
 so the keyboard never types into a window you cannot see. A window that a rule puts away as it opens
 stays away, and the keyboard goes back to the window you were using. When AeroSpork quits, or you
@@ -359,6 +481,29 @@ stops being a scratchpad window. `list-windows` and `list-workspaces` do not sho
 scratchpad, as they do not show minimized windows. `list-windows --scratchpad` lists them, and
 `%{window-is-scratchpad}` tells a scratchpad window you called up from the others.
 
+[#mouse]
+=== Move and resize tiles with the mouse
+
+AeroSpork follows a drag of the focused window and changes the tree to match. You need no setting
+for this.
+
+* *Swap two tiles.* Drag a tiled window by its title bar. When the pointer enters another tile, the
+  two windows trade places. Release the button, and the window snaps into its new tile. In an
+  accordion, the dragged window trades places with the window that the accordion shows.
+* *Move a tile to another monitor.* Drag the window onto another monitor, and release it there. It
+  joins the workspace that the monitor shows, before or after the tile under the pointer, by the half
+  of the tile that the pointer is in.
+* *Resize tiles.* Drag an edge of a tiled window. The windows on that side give up or take the space,
+  and the split keeps the new sizes. This works in a `tiles` container, not in an accordion.
+* *Move a floating window to another monitor.* Drag it there. It joins the workspace of the monitor
+  that its center is on.
+
+A drag does nothing to a window on a workspace that is not on screen, or to a minimized, fullscreen
+or hidden window. To drag a window by any part of it, not only the title bar, see
+xref:./goodies.adoc#move-by-dragging-any-part-of-the-window[the goodies page]. The keyboard does the
+same with xref:commands.adoc#swap[swap], xref:commands.adoc#move[move] and
+xref:commands.adoc#resize[resize].
+
 [#binding-modes]
 === Add a binding mode
 
@@ -366,8 +511,19 @@ A binding mode is a named set of bindings. When you switch to a binding mode, Ae
 bindings of the current mode and enables the bindings of the new one. AeroSpork starts in the mode
 named `main`. The feature is the same as https://i3wm.org/docs/userguide.html#binding_modes[the one in i3].
 
-`[keys]` holds the bindings of `main`, and `[keys.<mode>]` holds the bindings of another mode. A
-mode needs a binding that enters it, and a binding that leaves it:
+A mode needs a binding that enters it, and a binding that leaves it. To add a `resize` mode in the
+Settings window:
+
+. Open the Settings window, and select the Keys pane.
+. Click the "…" menu next to the mode picker, click "New mode…", type `resize`, and click Add. The
+  pane selects the new mode. It saves the mode when the mode has its first binding.
+. Click the shortcut field at the bottom, and press `-`. Type `resize smart -50` as the command, and
+  click Add. Add `=` with `resize smart +50` the same way.
+. Add `esc` with `mode main`, the way back.
+. Select `main`, and add `alt-r` with `mode resize`, the way in.
+
+`[keys]` holds the bindings of `main`, and `[keys.<mode>]` holds the bindings of another mode. The
+same mode in the config:
 
 [source,toml]
 ----
@@ -408,8 +564,15 @@ alt-unicorn = 'workspace wonderland'
 [#run-a-script-on-focus-change]
 === Run a script when focus changes
 
-An event callback runs commands when the focus changes. To make the mouse follow the focus, run
-`move-mouse` in one:
+An event callback runs commands when the focus or the binding mode changes. To make the mouse
+follow the focused monitor in the Settings window:
+
+. Open the Settings window, and select the Events pane.
+. Under "Focused monitor changed", click "Add command", and type `move-mouse monitor-lazy-center`.
+
+The pane has a section for each callback: "After startup", "Focused workspace changed", "Focused
+monitor changed", "Focus changed" and "Binding mode changed". A section runs its commands in order,
+top to bottom. The same callbacks in the config:
 
 [source,toml]
 ----
@@ -419,17 +582,87 @@ on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 # on-focus-changed = ['move-mouse window-lazy-center']
 ----
 
-To tell a status bar about a workspace change, run a shell command with `exec-and-forget`. The
-command gets `AEROSPORK_FOCUSED_WORKSPACE` and `AEROSPORK_PREV_WORKSPACE`:
+To run a shell command, use `exec-and-forget`. A command that `on-focused-workspace-changed` runs gets
+`AEROSPORK_FOCUSED_WORKSPACE` and `AEROSPORK_PREV_WORKSPACE`, and one that `on-mode-changed` runs
+gets `AEROSPORK_MODE` and `AEROSPORK_PREV_MODE`:
 
 [source,toml]
 ----
-on-focused-workspace-changed = ['exec-and-forget sketchybar --trigger aerospork_workspace_change FOCUSED_WORKSPACE=$AEROSPORK_FOCUSED_WORKSPACE']
+# Keep a log of the workspaces you switch to
+on-focused-workspace-changed = ['exec-and-forget echo "$AEROSPORK_FOCUSED_WORKSPACE" >> ~/workspace-history.log']
 ----
 
-The goodies page has the complete
-xref:./goodies.adoc#show-aerospork-workspaces-in-sketchybar[Sketchybar recipe].
-<<event-callbacks>> describes each callback.
+Each callback starts a process for each event. A status bar that redraws on every change does
+better with one long-lived `aerospork subscribe`. See <<status-bar>>. <<event-callbacks>> describes
+each callback.
+
+[#status-bar]
+=== Build a status bar
+
+A status bar shows the workspaces, which one has the focus, and often the binding mode. Read that
+state from one long-lived xref:commands.adoc#subscribe[`aerospork subscribe`]. A bar that runs
+`list-workspaces` on a timer, or from a callback, starts a process for each redraw and is still late.
+
+. Start the stream with the events that the bar draws:
++
+[source,shell]
+----
+aerospork subscribe focused-workspace-changed workspace-windows-changed mode-changed
+----
+. Draw the whole bar from the first line, `snapshot`. It holds the mode, the focused workspace,
+  window and monitor, each monitor with the workspace it shows, and each workspace with its windows.
+. Apply each line after it to what you drew. Each line is one JSON object. Check that its `version`
+  is `1`, and skip an event or a field that you do not know: AeroSpork can add either without a
+  new version.
+. When the stream ends, start it again, and draw again from the new snapshot. The stream ends when
+  AeroSpork quits or restarts, when `aerospork enable off` turns window management off, and when the
+  bar stops reading, because AeroSpork drops a reader that falls behind.
+
+The events, and what a bar does with each:
+
+[cols="1,2"]
+|===
+|Event |Use it to
+
+|`focused-workspace-changed` |Move the highlight to the workspace you switched to.
+|`workspace-windows-changed` |Show which workspaces are empty, or the apps on each one.
+|`focus-changed` |Show the focused window.
+|`focused-monitor-changed` |Mark the monitor that has the focus.
+|`mode-changed` |Show the binding mode, for example while `resize` is on.
+|`window-detected` |React to a new window, after the window rules placed it.
+|`window-layout-changed` |Redraw a layout or sticky indicator: a window was tiled or floated, made
+sticky or not, or its container changed layout or orientation.
+|===
+
+The xref:commands.adoc#subscribe[subscribe page] lists the fields of each event.
+
+For a value that no event carries, run one query when an event says that it changed, not on a
+timer. These format variables are for status bars and scripts:
+
+* `%{window-x}`, `%{window-y}`, `%{window-width}` and `%{window-height}`: the frame of a window, in
+  points. They are empty for a window that is not on screen.
+* `%{window-is-scratchpad}`: true for a window in the scratchpad, put away or called up.
+  `aerospork list-windows --scratchpad` lists those windows. A window that is put away is on no
+  workspace, so no other listing shows it.
+* `%{monitor-uuid}`: the UUID of a monitor. It stays the same across restarts and docks.
+  `%{monitor-id}`, and the `monitor-id` of the events, number the monitors from left to right, so
+  they change when you rearrange them.
+
+For example, `aerospork list-windows --focused --format '%{window-layout} %{window-is-sticky}'`
+prints the layout of the focused window, and `aerospork list-windows --scratchpad --format
+'%{app-name}'` the apps in the scratchpad.
+
+A value can come from an app, such as a window title. `--format` prints each control character in
+it as `�` (U+FFFD), so a title cannot add a line to the output that a script reads. `--json`
+escapes the characters instead.
+
+The CLI reaches AeroSpork through a socket in the temporary folder of your account,
+`$(getconf DARWIN_USER_TEMP_DIR)com.wbs.aerospork.sock`, which no other account can write.
+AeroSpork still listens on the old path, `/tmp/com.wbs.aerospork-<user>.sock`, for scripts that
+name it. What goes over the socket is not a stable interface, so read the events through the CLI.
+
+The goodies page has a complete
+xref:./goodies.adoc#show-aerospork-workspaces-in-sketchybar[SketchyBar recipe] on `subscribe`.
 
 [#proper-monitor-arrangement]
 === Arrange monitors so off-screen windows stay off screen
@@ -443,7 +676,9 @@ other monitor touches one of those places, the windows stay out of sight.
   edge. Monitors stacked one above the other are fine if one side of each is free.
 
 If a monitor has no free space on any side, parts of its off-screen windows show on the other
-monitors.
+monitors. The Monitors pane of the Settings window warns about such a monitor, names it, and has a
+button that opens System Settings > Displays. The warning goes away when the arrangement leaves a
+free corner or side.
 
 .Bad monitor arrangement. Monitor 2 has no free space beside either bottom corner or either side
 image::./assets/monitor-arrangement-1-bad.svg[,,align="center"]
@@ -744,9 +979,10 @@ from the menu bar. A logout, a restart of the Mac, or a quit and relaunch of an 
 it, because macOS then gives the windows new IDs. AeroSpork does not guess. It places such a window
 by where the window is on the screen.
 
-To send the windows of an app to a specific place after the app restarts, write a
-<<on-window-detected-callback,window rule>>. A window rule does not run again on a window that
-AeroSpork remembers, unless the rule has `if.during-aerospork-startup = true`.
+To send the windows of an app to a specific place after the app restarts, or after a logout, write a
+<<on-window-detected-callback,window rule>>. <<restore-apps-after-logout>> has the steps. A window
+rule does not run again on a window that AeroSpork remembers, unless the rule has
+`if.during-aerospork-startup = true`.
 
 AeroSpork keeps this memory in `~/Library/Caches/com.wbs.aerospork/workspace-memory.json`, which
 only your user account can read. If you delete the file, you lose one restart's worth of placement
@@ -864,6 +1100,9 @@ defaults write com.apple.spaces spans-displays -bool true && killall SystemUISer
 
 Or disable it in System Settings > Desktop & Dock > Displays have separate Spaces.
 
+With more than one monitor, the Monitors pane of the Settings window warns while the setting is on,
+and has a button that opens Desktop & Dock.
+
 [#dialog-heuristics]
 ==== Dialogs
 
@@ -893,17 +1132,19 @@ floating for all windows of the app:
 [#binding-does-nothing]
 === [[common-pitfall-keyboard-keys-handling]]A binding does nothing
 
-. Look in the `config` log for a record `Hotkey <key> not registered` (see <<capture-logs>>):
+. Open the Settings window, and select the Keys pane. A shortcut that another app owns has a
+  warning mark, and a line under the list counts them. The same fact is in the `config` log, as a
+  record `Hotkey <key> not registered` (see <<capture-logs>>):
 +
 [source,shell]
 ----
 log show --last 1h --predicate 'subsystem == "com.wbs.aerospork" AND category == "config"' --style compact
 ----
 +
-That record means that another app owns the key.
+The mark and the record mean that another app owns the key.
 . Quit or reconfigure the other app. Software that listens to global keys, such as skhd,
   Karabiner-Elements and Raycast, is the usual cause.
-. If there is no such record, check that your config loaded. See <<config-problem>>.
+. If there is no mark and no record, check that your config loaded. See <<config-problem>>.
 
 [#config-problem]
 === [[is-my-config-the-problem]]Is my config the problem?
@@ -1049,6 +1290,19 @@ Open an issue at https://github.com/wbsmolen/aerospork/issues/new?template=bug_r
 . The log from <<capture-logs>>, and the trace from <<verbose-tracing>> for a layout or focus
   problem.
 . The report from `~/Library/Logs/com.wbs.aerospork/`, if AeroSpork showed an internal error.
+. For a layout or focus problem, the state of AeroSpork right after it went wrong:
++
+[source,shell]
+----
+aerospork debug-windows --tree > tree.json
+----
++
+It holds each monitor and the workspace it shows, the tree of each workspace, each app, and the
+inconsistencies that AeroSpork found. It reads only AeroSpork's own state, so it answers even while an
+app does not.
+. For a window that floats when it should tile, or the other way round, a recording of what macOS
+  reports about it. Run `aerospork debug-windows`, focus the window or make it appear, and run
+  `aerospork debug-windows` again. See xref:commands.adoc#debug-windows[debug-windows].
 . For a problem with monitors or docking, the output of
   `aerospork list-monitors --format '%{monitor-id} %{monitor-name} %{monitor-fingerprint}'`. Remove
   the UUIDs if you do not want to publish them. They identify specific hardware.
@@ -1097,7 +1351,7 @@ The two differ where it matters most:
 |`gaps` |`0` on every edge |`inner = 8`, `outer = 8`
 |`mod` |not set: **AeroSpork generates no bindings** |`alt`
 |`workspaces` |not set: no workspace bindings, and no declared workspaces |`1-9`
-|`keys` (or `mode.*.binding`) |empty |a `service` mode
+|`keys` (or `mode.*.binding`) |empty |`swap`, `sticky` and scratchpad bindings, and a `service` mode
 |`monitors`, `on-window` |empty |empty (examples in comments)
 |===
 
@@ -1266,7 +1520,13 @@ For other keyboard layouts, see <<key-mapping>>.
 [#gaps]
 === Gaps
 
-`[gaps]` puts space between windows (`inner`) and between windows and the monitor edge (`outer`):
+`[gaps]` puts space between windows (`inner`) and between windows and the monitor edge (`outer`).
+
+To set the gaps in the Settings window, select the Gaps pane. "Between windows" sets `inner`, and
+"Around the screen" sets `outer`. Turn off "Same value for both" or "Same on all sides" to set each
+direction on its own. The preview at the top follows each change.
+
+The same gaps in the config:
 
 [source,toml]
 ----
@@ -1449,7 +1709,11 @@ A rule with no condition matches every new window.
   rule that matches the same window runs first, and without `check-further-callbacks` it stops the
   `[on-window]` rule.
 * The Window Rules pane of the Settings window edits both forms. It writes `[on-window]` when every
-  rule fits the short form, and `\[[on-window-detected]]` otherwise.
+  rule fits the short form, and `\[[on-window-detected]]` otherwise. Its guided controls write the
+  commands of <<window-rule-commands>>: Float or Tile, Fullscreen, Sticky, and a move to a
+  workspace, to a monitor or to the scratchpad. A rule whose commands the controls cannot show has a
+  `custom` badge in place of the controls. Edit it in the "Exact command" field, or click "Start over
+  with guided controls".
 
 [#window-rule-commands]
 ==== What a rule can run
@@ -1596,6 +1860,10 @@ on-mode-changed = ['exec-and-forget sketchybar --trigger aerospork_mode_change M
 ----
 
 A `mode` command inside the callback changes the mode, but does not start the callback again.
+
+In the Settings window, the "Binding mode changed" section of the Events pane edits
+`on-mode-changed`. A status bar can also read the `mode-changed` event of `aerospork subscribe`,
+which starts no process for each change. See <<status-bar>>.
 
 [#exec-on-workspace-change-callback]
 ==== exec-on-workspace-change (deprecated)
