@@ -93,6 +93,14 @@ final class ConfigurationViewModel: ObservableObject {
 
     @Published var errorMessage: String?
 
+    /// `hotkeysNotRegistered` as of the last load or save: the keys another app took. Copied, not
+    /// read live, so a pane body never reads app state that nothing publishes.
+    @Published private(set) var unregisteredHotkeys: [String: Set<String>] = [:]
+
+    func refreshUnregisteredHotkeys() {
+        if unregisteredHotkeys != hotkeysNotRegistered { unregisteredHotkeys = hotkeysNotRegistered }
+    }
+
     /// Set by the menu's "Show config error…" before it opens Settings. Static, because the view
     /// model does not exist until the window first opens. Taken by the next load, or through
     /// `showConfigErrorNotification` when the window is already open and no load follows.
@@ -411,6 +419,7 @@ final class ConfigurationViewModel: ObservableObject {
         // Both spellings declare workspaces the runtime keeps alive; see `Config.persistentWorkspaces`.
         definedWorkspaces = workspaceNames(table, "workspaces") + workspaceNames(table, "persistent-workspaces")
         inheritedBindings = loadInheritedBindings(table)
+        refreshUnregisteredHotkeys()
         markLoaded()
         loadGeneration &+= 1
     }
@@ -748,6 +757,8 @@ final class ConfigurationViewModel: ObservableObject {
         // The first save creates the config, and the watcher stays quiet for the app's own write, so
         // nothing else would move General and Raw TOML off the bundled default's path.
         refreshConfigPath()
+        // The save applied the config, which registered the keys again.
+        refreshUnregisteredHotkeys()
         if rawTomlApplyRequested { return load(fromText: rendered) }
         rawToml = rendered
         let rulesOnDisk = loaded.windowRules

@@ -303,9 +303,21 @@ struct KeyBindingsTab: View {
     /// An editable row is one the writer owns. A generated or `[keys]` row is shown read-only with
     /// its origin, and Override copies it into the writable set -- where it layers on top, exactly
     /// as the parser layers `[mode.*]` over both.
+    private static let takenHelp = "Another app has this shortcut, so it does nothing. Quit or set up that app to free it, or choose another shortcut."
+
+    private func isTaken(_ key: String) -> Bool {
+        viewModel.unregisteredHotkeys[selectedMode]?.contains(key) == true
+    }
+
     @ViewBuilder
     private func row(_ b: ConfigurationViewModel.DisplayBinding) -> some View {
         HStack(spacing: 8) {
+            if isTaken(b.key) {
+                Image(systemName: StatusLabel.Kind.warning.icon)
+                    .foregroundStyle(StatusLabel.Kind.warning.tint)
+                    .help(Self.takenHelp)
+                    .accessibilityLabel(Self.takenHelp)
+            }
             if let rowId = b.rowId {
                 KeyRecorderField(
                     notation: key(rowId, b.key), keys: recorderKeys, showsClear: false,
@@ -407,6 +419,19 @@ struct KeyBindingsTab: View {
                 conflictBanner(conflict)
                     .padding(.horizontal, 14)
                     .padding(.top, 7)
+            }
+
+            let taken = allRows.count { isTaken($0.key) }
+            if taken > 0 {
+                StatusLabel(
+                    taken == 1
+                        ? "1 shortcut here belongs to another app, so it does nothing. It is marked in the list."
+                        : "\(taken) shortcuts here belong to another app, so they do nothing. Each is marked in the list.",
+                    kind: .warning,
+                )
+                .help(Self.takenHelp)
+                .padding(.horizontal, 14)
+                .padding(.top, 7)
             }
 
             if let otherModeSummary = otherModeSummary(modes: modes) {
