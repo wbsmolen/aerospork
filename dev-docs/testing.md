@@ -104,9 +104,11 @@ that the heuristics must give.
 
 ## What the suite cannot see
 
-- **Live Accessibility.** No test in `run-tests.sh` drives a real `AXUIElement` or a running app. A
-  test of the socket uses `socketpair`, not a running server. [The live e2e tier](#the-live-e2e-tier)
-  does, on request.
+- **Live Accessibility.** No test in `run-tests.sh` drives another app's `AXUIElement`. `MacApp.forTests()` is
+  the test process itself as an app, with its own AX thread and no subscriptions: it shows what `MacApp` does with
+  its thread, its jobs and `timedOutThisPass`, but no app under test stops answering or lists a window. A test of
+  the socket uses `socketpair` or a socket in a temporary directory, not the running app's.
+  [The live e2e tier](#the-live-e2e-tier) drives a real app, on request.
 - **Native-control pixels.** `ImageRenderer` forces each pane body to evaluate, but it cannot draw a
   grouped `Form` faithfully without a window. Review the Settings window by eye.
 - **Monitor timing.** A virtual display sends one clean notification. A real DisplayLink dock sends a

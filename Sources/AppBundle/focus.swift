@@ -143,6 +143,16 @@ extension Workspace {
         setFocus(to: toLiveFocus())
     }
 
+    /// What a switch to this workspace does: `workspace`, `workspace-back-and-forth` and the menu bar. With
+    /// `open-empty-workspaces-on-focused-monitor`, an empty one that is not on screen opens on the focused
+    /// monitor, as in i3, rather than on its own. A pin still wins: `workspaceMonitor` asks it first.
+    @MainActor func switchToWorkspace() -> Bool {
+        if config.openEmptyWorkspacesOnFocusedMonitor, isEffectivelyEmpty, !isVisible {
+            assignMonitor(focus.workspace.workspaceMonitor)
+        }
+        return focusWorkspace()
+    }
+
     func toLiveFocus() -> LiveFocus {
         if let wd = mostRecentWindowRecursive {
             LiveFocus(windowOrNil: wd, workspace: self)

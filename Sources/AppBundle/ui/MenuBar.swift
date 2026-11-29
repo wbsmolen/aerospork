@@ -46,7 +46,7 @@ public func menuBar(viewModel: TrayMenuModel) -> some Scene {
             ForEach(viewModel.workspaces, id: \.name) { workspace in
                 Button {
                     runDetached("menuBarWorkspace") {
-                        try await runSession(.menuBarButton, token) { _ = Workspace.get(byName: workspace.name).focusWorkspace() }
+                        try await runSession(.menuBarButton, token) { _ = Workspace.get(byName: workspace.name).switchToWorkspace() }
                     }
                 } label: {
                     // `Toggle(isOn: .constant(...))` inside a `Button` is the only way to get a

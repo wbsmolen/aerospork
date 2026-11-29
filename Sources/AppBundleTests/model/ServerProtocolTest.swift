@@ -73,7 +73,42 @@ final class ServerProtocolTest: XCTestCase {
 
     func testReleaseSocketPathUsesThisProjectsBundleId() {
         // The fork inherited the upstream project's bundle id in this socket name.
-        assertEquals(releaseServerSocketPath, "/tmp/com.wbs.aerospork-\(unixUserName).sock")
+        assertEquals(releaseServerSocketPaths, cliSocketPaths(appId: "com.wbs.aerospork"))
+        assertEquals(releaseServerSocketPaths.last, "/tmp/com.wbs.aerospork-\(unixUserName).sock")
+    }
+
+    /// Each connection holds a thread while it waits on its client. A client past the cap is told why and
+    /// let go at once, and a slot that frees up serves the next one.
+    func testConnectionsPastTheCapAreTurnedAwayUntilASlotFrees() async throws {
+        TrayMenuModel.shared.isEnabled = true
+        func pair() -> (client: UnixSocketConnection, server: UnixSocketConnection) {
+            var fds: [Int32] = [0, 0]
+            check(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds) == 0)
+            let client = UnixSocketConnection(fd: fds[0])
+            client.setFrameTimeout(seconds: 5)
+            return (client, UnixSocketConnection(fd: fds[1]))
+        }
+        let slots = ConnectionSlots(limit: 1)
+        let (silent, silentServer) = pair()
+        admit(silentServer, slots: slots) // never speaks, so it keeps its slot
+
+        let (refused, refusedServer) = pair()
+        defer { refused.close() }
+        admit(refusedServer, slots: slots)
+        let refusal = try await nextAnswer(refused)
+        assertEquals(refusal?.exitCode, ExitCode.failure)
+        XCTAssertTrue(refusal?.stderr.contains("1 CLI connections") == true, refusal?.stderr ?? "")
+        assertNil(try await nextAnswer(refused)) // and hung up
+
+        silent.close()
+        try await waitUntil { slots.take() }
+        slots.release()
+        let (served, servedServer) = pair()
+        defer { served.close() }
+        admit(servedServer, slots: slots)
+        try sendRequest(served, ["no-such-command"])
+        assertEquals(try await nextAnswer(served)?.exitCode, ExitCode.badArgs)
+        assertEquals(maxCliConnections, 64)
     }
 
     /// The whole request used to come back, wrapped as `Optional("...")`, so a malformed request near the
@@ -218,7 +253,7 @@ final class ServerProtocolTest: XCTestCase {
         defer { listener.close(); unlink(path) }
         let gaveUp = expectation(description: "sendCommandToReleaseServer returned")
         Thread.detachNewThread {
-            sendCommandToReleaseServer(args: ["enable", "off"], socketPath: path, timeout: .milliseconds(200))
+            sendCommandToReleaseServer(args: ["enable", "off"], socketPaths: [path], timeout: .milliseconds(200))
             gaveUp.fulfill()
         }
         wait(for: [gaveUp], timeout: 3)

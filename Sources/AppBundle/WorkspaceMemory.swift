@@ -94,9 +94,9 @@ enum WorkspaceMemory {
         if let fileUrlOverride { return fileUrlOverride }
         // `~/Library/Caches`, not `/tmp`.
         //
-        // The CLI socket lives in /tmp because it is a rendezvous point two processes have to agree
-        // on, and its security comes from filesystem permissions on a socket. This file is
-        // different in kind: it is read at startup and acted on, so a planted one in a
+        // The CLI socket is a rendezvous point two processes have to agree on, and its security
+        // comes from `getpeereid` and filesystem permissions on a socket. This file is different in
+        // kind: it is read at startup and acted on, so a planted one in a
         // world-writable directory decides where another user's windows go. Caches is per-user,
         // still disposable, and still not the config.
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
@@ -394,7 +394,10 @@ enum WorkspaceMemory {
             }
         }
         let visible = Workspace.all.filter(\.isVisible)
-        for workspace in visible where workspaceScreens[workspace.name] == nil {
+        // Visible ones, and every other that has a monitor of its own: a declared workspace stays when it is
+        // empty, so its monitor has to as well. Not one that never had a monitor of its own, which the main
+        // monitor of today would pin.
+        for workspace in Workspace.all where workspaceScreens[workspace.name] == nil && (workspace.isVisible || workspace.hasOwnMonitor) {
             workspaceScreens[workspace.name] = workspace.workspaceMonitor.monitorAppKitNsScreenScreensId
         }
         return CheapKey(windows: windows, workspaceScreens: workspaceScreens, visibleWorkspaces: visible.map(\.name), trees: trees)
@@ -411,6 +414,7 @@ enum WorkspaceMemory {
             unclaimed: unclaimedWindows(alive: alive),
             liveMonitors: workspaceMonitors(for: Set(key.workspaceScreens.keys)),
             remembered: restored?.workspaceMonitors ?? [:],
+            declared: config.persistentWorkspaces,
         )
         return State(
             session: session(),
@@ -427,15 +431,18 @@ enum WorkspaceMemory {
     /// leave a restored window with its workspace and no monitor, which is precisely the half-restore
     /// that made the first version of this worse than no restore at all. Unclaimed windows count: a
     /// window that stays minimized across a restart is the only thing on its workspace, and checking
-    /// only the live windows wrote its workspace without that workspace's monitor.
+    /// only the live windows wrote its workspace without that workspace's monitor. So do `declared`
+    /// workspaces, which exist empty: until `restoreVisibleWorkspaces` runs, or while their monitor is
+    /// unplugged, one has no monitor of its own, and a save then would forget the one it had.
     static func keptWindowsAndMonitors(
         live: [String: WindowEntry],
         unclaimed: [String: WindowEntry],
         liveMonitors: [String: MonitorFingerprint],
         remembered: [String: MonitorFingerprint],
+        declared: Set<String> = [],
     ) -> (windows: [String: WindowEntry], monitors: [String: MonitorFingerprint]) {
         let windows = live.merging(unclaimed) { live, _ in live }
-        let named = Set(windows.values.map(\.workspace))
+        let named = Set(windows.values.map(\.workspace)).union(declared)
         return (windows, liveMonitors.merging(remembered.filter { named.contains($0.key) }) { live, _ in live })
     }
 

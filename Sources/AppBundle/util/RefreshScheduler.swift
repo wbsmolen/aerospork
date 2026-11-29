@@ -24,7 +24,8 @@ struct RefreshRequest {
 /// completed -- and only the last event's flags survived. A session still cancels a running refresh, on
 /// purpose: a hotkey must not wait for one. No refresh starts while a session is queued, or while one is
 /// running and has held `sessionGate` for less than `abandonAfter`; the session requests one at its end. A session
-/// past that is dropped, so a refresh can then run alongside a body that is still running.
+/// past that is dropped, so a refresh can then run alongside a body that is still running. A window that refresh
+/// collects under such a body is never bound again (`Window.unbindForGood`).
 @MainActor
 final class RefreshScheduler {
     private let delay: Duration

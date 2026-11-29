@@ -6,12 +6,14 @@ import Foundation
 // framing: a 4-byte big-endian length header followed by the JSON payload.
 // TRADEOFF: blocking I/O on a dedicated dispatch queue / short-lived CLI process — no async event loop needed for a local IPC socket.
 
+/// The bytes of `sun_path`, its terminating NUL included: a socket path must be shorter.
+public let unixSocketPathCapacity = MemoryLayout.size(ofValue: sockaddr_un().sun_path)
+
 private func withSockaddrUn<R>(path: String, _ body: (UnsafePointer<sockaddr>, socklen_t) -> R) -> R? {
     var addr = sockaddr_un()
     addr.sun_family = sa_family_t(AF_UNIX)
     let pathBytes = Array(path.utf8)
-    let cap = MemoryLayout.size(ofValue: addr.sun_path)
-    if pathBytes.count >= cap { return nil } // path too long for sun_path
+    if pathBytes.count >= unixSocketPathCapacity { return nil } // path too long for sun_path
     withUnsafeMutableBytes(of: &addr.sun_path) { raw in
         raw.copyBytes(from: pathBytes) // remaining bytes stay 0 (addr is zero-initialized) -> null terminated
     }
@@ -23,7 +25,7 @@ private func withSockaddrUn<R>(path: String, _ body: (UnsafePointer<sockaddr>, s
 
 /// Whether the process at the other end of `fd` runs as `uid`.
 ///
-/// The socket lives in /tmp, which every account can write to, so whatever is at the path, and
+/// The old socket path is in /tmp, which every account can write to, so whatever is at a path, and
 /// whoever connects to it, is not necessarily ours. Without this the CLI would hand its command to
 /// a socket another account planted, and print what it said back.
 private func peerRuns(as uid: uid_t, fd: Int32) -> Bool {
@@ -63,6 +65,11 @@ public final class UnixSocketConnection: @unchecked Sendable {
         let ok = withSockaddrUn(path: path) { sa, len in Darwin.connect(fd, sa, len) == 0 } ?? false
         if !ok || !peerRuns(as: peerUid, fd: fd) { Darwin.close(fd); return nil }
         return UnixSocketConnection(fd: fd)
+    }
+
+    /// The first of `paths` that connects. See `cliSocketPaths`.
+    public static func connect(toFirstOf paths: [String], peerUid: uid_t = geteuid()) -> UnixSocketConnection? {
+        paths.lazy.compactMap { connect(to: $0, peerUid: peerUid) }.first
     }
 
     public func close() { _ = Darwin.close(fd) }

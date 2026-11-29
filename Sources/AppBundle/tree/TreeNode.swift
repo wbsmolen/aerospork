@@ -75,6 +75,7 @@ class TreeNode: Equatable, AeroAny {
     @discardableResult
     func bind(to newParent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat, index: Int) -> BindingData? {
         let result = unbindIfBound()
+        if (self as? Window)?.isCollected == true { return result } // see `Window.unbindForGood`
 
         if newParent === NilTreeNode.instance {
             return result

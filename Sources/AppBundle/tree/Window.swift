@@ -38,6 +38,19 @@ class Window: TreeNode, Hashable {
     @MainActor
     func closeAxWindow() { die("Not implemented") }
 
+    /// Set by `unbindForGood`. `bind(to:)` refuses such a window.
+    private(set) var isCollected = false
+
+    /// Takes the window out of the tree for good, as a refresh does to a window it collects. A session whose
+    /// body outlives `abandonAfter` can still hold the window, and bind it again once its await returns.
+    /// Nothing collects a window twice, so the tile it took would then stay, with no window behind it.
+    @MainActor
+    @discardableResult
+    func unbindForGood() -> BindingData {
+        isCollected = true
+        return unbindFromParent()
+    }
+
     /// The app answered a resize to `asked` with the larger `got`: it will not go that small. Returns
     /// whether anything was learned, i.e. whether the tiles need re-splitting. Comes back down through
     /// `noteCurrentSize`, or by being forgotten when `layoutTiles` sees the row change or `balance-sizes` or

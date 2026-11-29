@@ -204,6 +204,7 @@ private let configParser: [String: any ParserProtocol<Config>] = [
     "workspace-to-monitor-force-assignment": Parser(\.workspaceToMonitorForceAssignment, parseWorkspaceToMonitorAssignment),
     "on-window-detected": Parser(\.onWindowDetected, parseOnWindowDetectedArray),
     "auto-move-workspaces-on-monitor-connect": Parser(\.autoMoveWorkspacesOnMonitorConnect, parseBool),
+    "open-empty-workspaces-on-focused-monitor": Parser(\.openEmptyWorkspacesOnFocusedMonitor, parseBool),
     "show-menu-bar-icon": Parser(\.showMenuBarIcon, parseBool),
     "show-dock-icon": Parser(\.showDockIcon, parseBool),
 

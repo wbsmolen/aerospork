@@ -186,8 +186,7 @@ struct Main {
             case .version, .send, .stream: break
         }
 
-        let socketFile = cliSocketPath(appId: aeroSporkAppId)
-        guard let socket = UnixSocketConnection.connect(to: socketFile) else {
+        guard let socket = UnixSocketConnection.connect(toFirstOf: cliSocketPaths(appId: aeroSporkAppId)) else {
             if action == .version { printVersionAndExit(serverVersion: nil) }
             printStderr("Can't connect to AeroSpork server. Is AeroSpork.app running?")
             exit(ExitCode.serverUnreachable)

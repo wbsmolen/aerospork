@@ -147,6 +147,31 @@ final class RefreshSchedulerTest: XCTestCase {
         await until { recorder.finished == 2 }
     }
 
+    /// The overlap a dropped session allows: its body holds a window across an await, a refresh collects the
+    /// window meanwhile, and then the body binds it where it was going. Nothing collects a window twice, so
+    /// that tile stayed for good, with no window behind it.
+    func testAWindowCollectedUnderAnAbandonedSessionGetsNoTileBack() async throws {
+        setUpWorkspacesForTests()
+        let workspace = Workspace.get(byName: "a")
+        let window = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
+        TestWindow.new(id: 2, parent: workspace.rootTilingContainer)
+        let scheduler = RefreshScheduler(delay: .milliseconds(5), abandonAfter: .milliseconds(20)) { _ in
+            if window.parent != nil { window.unbindForGood() } // what `refresh` does to a window no app lists
+        }
+        let session = scheduler.sessionWillStart()
+        scheduler.sessionDidAcquireGate(session)
+        scheduler.request(request())
+        await until { window.parent == nil } // the session's await outlasted `abandonAfter`
+
+        window.bind(to: workspace.rootTilingContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+        scheduler.sessionDidEnd(session)
+
+        XCTAssertNil(window.parent, "a collected window took a tile again")
+        assertEquals(workspace.rootTilingContainer.children.map { ($0 as? Window)?.windowId }, [2])
+        let collect = try sourceBody("func garbageCollect(skipClosedWindowsCache: Bool)", in: "Sources/AppBundle/tree/MacWindow.swift")
+        XCTAssertTrue(collect.contains("unbindForGood()"), "a refresh collects windows without marking them")
+    }
+
     func testAWedgedRefreshDoesNotEndRefreshesForGood() async {
         let recorder = Recorder()
         recorder.hold = true

@@ -134,7 +134,7 @@ final class MacWindow: Window {
         if !skipClosedWindowsCache { cacheClosedWindowIfNeeded(window: self) }
         for workspace in Workspace.all { workspace.rootTilingContainer.forgetAway { $0 == windowId } }
         passTabPlaceOn()
-        let parent = unbindFromParent().parent
+        let parent = unbindForGood().parent
         let deadWindowWorkspace = parent.nodeWorkspace
         let focus = focus
         // See `shouldRestoreFocusAfterDeath`. The old test was "the dead window was on the focused
