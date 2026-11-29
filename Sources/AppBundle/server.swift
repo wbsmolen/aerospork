@@ -122,7 +122,9 @@ func shouldLogCliFailure(_ failure: CliFailureKey, last: CliFailureKey?) -> Bool
 @MainActor private var lastCliFailureRepeats = 0
 
 /// Logs a failed socket command, once per run of identical failures, and the run's length when it
-/// ends. Only the socket comes here: keybindings run in-process.
+/// ends. Only the socket comes here: keybindings run in-process. Only the command name is public: its
+/// arguments and its stderr can hold window titles, paths and workspace names, and a bug report
+/// carries the public part of the log.
 @MainActor func logCliAnswer(args: [String], _ answer: ServerAnswer) {
     let failure = answer.exitCode == ExitCode.success ? nil : CliFailureKey(args: args, exitCode: answer.exitCode, stderr: answer.stderr)
     if let failure, !shouldLogCliFailure(failure, last: lastCliFailure) {
@@ -130,12 +132,12 @@ func shouldLogCliFailure(_ failure: CliFailureKey, last: CliFailureKey?) -> Bool
         return
     }
     if let last = lastCliFailure, lastCliFailureRepeats > 0 {
-        AppLog.server.error("'\(last.args.joined(separator: " "), privacy: .public)': previous failure repeated \(lastCliFailureRepeats) times")
+        AppLog.server.error("'\(last.args.first ?? "", privacy: .public) \(last.args.dropFirst().joined(separator: " "), privacy: .private)': previous failure repeated \(lastCliFailureRepeats) times")
     }
     lastCliFailure = failure
     lastCliFailureRepeats = 0
     if let failure {
-        AppLog.server.error("'\(args.joined(separator: " "), privacy: .public)' exited \(failure.exitCode): \(failure.stderr, privacy: .public)")
+        AppLog.server.error("'\(args.first ?? "", privacy: .public) \(args.dropFirst().joined(separator: " "), privacy: .private)' exited \(failure.exitCode): \(failure.stderr, privacy: .private)")
     }
 }
 
