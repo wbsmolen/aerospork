@@ -9,10 +9,15 @@ build_version="0.0.0-SNAPSHOT"
 # never existed in any keychain -- so a plain `./build-release.sh` built everything and then died at
 # the CLI signing step with "no identity found", after ~10 minutes of work.
 codesign_identity=""
+# --arch-only: a smoke check of the Release configuration for this Mac's architecture, which a release
+# pull request runs once. Release-only compile errors and signing faults show up in minutes, not at
+# publish time. It skips notarization and the universal-binary checks. Nothing is ever published here.
+arch_only=false
 while test $# -gt 0; do
     case $1 in
         --build-version) build_version="$2"; shift 2;;
         --codesign-identity) codesign_identity="$2"; shift 2;;
+        --arch-only) arch_only=true; shift 1;;
         *) echo "Unknown option $1" > /dev/stderr; exit 1 ;;
     esac
 done
@@ -69,13 +74,20 @@ EOF
 ./script/check-uncommitted-files.sh
 ./generate.sh --build-version "$build_version" --codesign-identity "$codesign_identity"
 
+swift_arch_flags=(--arch arm64 --arch x86_64)
+xcode_arch_settings=()
+if "$arch_only"; then
+    swift_arch_flags=(--arch "$(uname -m)")
+    xcode_arch_settings=(ARCHS="$(uname -m)")
+fi
+
 generate-git-hash
 # The CLI builds from Package.resolved and nothing newer, as the app does below.
-swift build -c release --arch arm64 --arch x86_64 --only-use-versions-from-resolved-file --product aerospork # CLI
+swift build -c release "${swift_arch_flags[@]}" --only-use-versions-from-resolved-file --product aerospork # CLI
 # SwiftPM moved the universal product out of .build/apple/Products/Release (it is
 # .build/out/Products/Release on Swift 6.x), so the old hardcoded path silently stopped existing and
 # the `cp` below died. Ask the toolchain where it put the binary instead of guessing.
-cli_bin_path="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path | tail -1)"
+cli_bin_path="$(swift build -c release "${swift_arch_flags[@]}" --show-bin-path | tail -1)"
 
 rm -rf .release && mkdir .release
 
@@ -98,7 +110,8 @@ xcodebuild-pretty .release/xcodebuild.log clean build \
     -configuration "$xcode_configuration" \
     -derivedDataPath .xcode-build \
     -onlyUsePackageVersionsFromResolvedFile \
-    -disableAutomaticPackageResolution
+    -disableAutomaticPackageResolution \
+    ${xcode_arch_settings[@]+"${xcode_arch_settings[@]}"}
 
 # And check it, since a flag that stops working fails soft: every checkout Xcode built from must be
 # the revision Package.resolved pins.
@@ -349,8 +362,10 @@ if test "$(/usr/libexec/PlistBuddy -c "Print :SUVerifyUpdateBeforeExtraction" .r
     exit 1
 fi
 
-check-universal-binary .release/AeroSpork.app/Contents/MacOS/AeroSpork
-check-universal-binary .release/aerospork
+if ! "$arch_only"; then
+    check-universal-binary .release/AeroSpork.app/Contents/MacOS/AeroSpork
+    check-universal-binary .release/aerospork
+fi
 
 check-contains-hash .release/AeroSpork.app/Contents/MacOS/AeroSpork
 check-contains-hash .release/aerospork
@@ -360,7 +375,11 @@ codesign -v .release/aerospork
 
 # Notarize the .app before it is zipped, so the stapled ticket travels inside the archive and the
 # app validates on a machine that is offline or behind a firewall.
-notarize .release/AeroSpork.app
+if "$arch_only"; then
+    echo "--arch-only: not notarized, and the binaries are $(uname -m) only. Do not ship this build."
+else
+    notarize .release/AeroSpork.app
+fi
 
 # The standalone .release/aerospork is deliberately NOT notarized separately. It is the same binary
 # that was embedded at Contents/MacOS/aerospork-cli before the .app was notarized, so it is already

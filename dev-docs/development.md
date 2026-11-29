@@ -92,7 +92,7 @@ change `Package.swift`, run `swift package update <name>`, and commit the new `P
 | `generate.sh` | Regenerates the `*Generated.swift` files and `aerospork.xcodeproj`. `--ignore-xcodeproj` skips the project. `--all` regenerates everything. | — |
 | `build-docs.sh` | Builds the site and the man pages from `docs/`. | `.site/`, `.man/` |
 | `build-shell-completion.sh` | Regenerates the completions from `grammar/commands-bnf-grammar.txt`. The output is in git. To try it, run `source ./shell-completion/zsh/_aerospork`. | `shell-completion/` |
-| `build-release.sh` | Builds the universal Release configuration with Xcode, signs it, and notarizes it when it can. `--build-version X.Y.Z` sets the version. | `.release/` |
+| `build-release.sh` | Builds the universal Release configuration with Xcode, signs it, and notarizes it when it can. `--build-version X.Y.Z` sets the version. `--arch-only` builds for this Mac's architecture only and never notarizes: a smoke check of the Release configuration. | `.release/` |
 | `install-from-sources.sh` | Runs `build-release.sh`, then installs the result as the `aerospork-dev` Homebrew cask. `--dont-rebuild` skips the build. | — |
 | `script/publish-release.sh` | Cuts a release. See [Cutting a release](#cutting-a-release). | — |
 | `script/deploy-site.sh` | Deploys `updates-site/` and `.site/` to the hosted site. `publish-release.sh` calls it. | — |
@@ -121,6 +121,8 @@ change `Package.swift`, run `swift package update <name>`, and commit the new `P
    a test created or changed a file in the repository, which regenerating will not fix. Find the test.
 
 The project has no CI service. `build-release.sh` is the only build of the Release configuration.
+A release pull request runs `AEROSPORK_SWIFT=xcrun ./build-release.sh --arch-only` once, so that a
+Release-only compile error or a signing fault shows up in minutes and not at publish time.
 
 ## Run a debug copy
 

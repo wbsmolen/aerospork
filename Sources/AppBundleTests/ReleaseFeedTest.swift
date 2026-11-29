@@ -66,4 +66,16 @@ final class ReleaseFeedTest: XCTestCase {
             XCTAssertTrue(script.contains(flag), flag)
         }
     }
+
+    /// `--arch-only` is a smoke check. Without it the build stays universal and notarized: those are what ship.
+    func testOnlyTheSmokeBuildSkipsNotarizationAndTheUniversalBinary() throws {
+        let script = try readRepoFile("build-release.sh")
+        XCTAssertTrue(script.contains("arch_only=false\n"))
+        XCTAssertTrue(script.contains("swift_arch_flags=(--arch arm64 --arch x86_64)\n"))
+        XCTAssertTrue(script.contains("""
+            if ! "$arch_only"; then
+                check-universal-binary .release/AeroSpork.app/Contents/MacOS/AeroSpork
+            """))
+        XCTAssertTrue(script.contains("else\n    notarize .release/AeroSpork.app\nfi\n"))
+    }
 }
