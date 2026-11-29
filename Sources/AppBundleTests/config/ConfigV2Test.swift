@@ -266,5 +266,31 @@ final class ConfigV2Test: XCTestCase {
         assertEquals(b["alt-9"], "workspace 9")
         assertEquals(b["alt-shift-semicolon"], "mode service")
         XCTAssertNotNil(parse(text).modes["service"])
+        // The 1.4 and 1.5 features, bound so that a new user meets them.
+        assertEquals(b["alt-shift-minus"], "move-node-to-scratchpad")
+        assertEquals(b["alt-backtick"], "scratchpad")
+        assertEquals(b["alt-shift-s"], "sticky")
+        assertEquals(b["alt-shift-enter"], "swap dfs-next --wrap-around")
+    }
+
+    /// `[keys]` wins over a generated binding, so an explicit default on a generated key would take
+    /// away focus, move, resize, a layout or a workspace.
+    func testTheShippedDefaultTakesNoGeneratedKey() throws {
+        let table = try TOMLTable(string: try String(contentsOf: defaultConfigUrl, encoding: .utf8))
+        let mod = try XCTUnwrap(table["mod"]?.string)
+        let generated = Set(generatedBindingsV2(mod: mod, workspaces: (1 ... 9).map(String.init)).map(\.notation))
+        let explicit = Set(try XCTUnwrap(table["keys"]?.table).keys.filter { table["keys"]?.table?[$0]?.table == nil })
+        assertEquals(explicit.intersection(generated), [])
+        XCTAssertTrue(explicit.contains("alt-backtick"), "\(explicit)")
+    }
+
+    func testTheI3LikeExampleBindsTheScratchpadAsI3Does() throws {
+        let text = try String(contentsOf: projectRoot.appending(path: "docs/config-examples/i3-like-config-example.toml"), encoding: .utf8)
+        let config = parse(text)
+        let b = bindings(config)
+        assertEquals(b["alt-shift-minus"], "move-node-to-scratchpad")
+        assertEquals(b["alt-minus"], "scratchpad")
+        assertEquals(b["alt-backtick"], "scratchpad --app-bundle-id com.mitchellh.ghostty")
+        assertEquals(config.onWindowDetected.map { $0.matcher.appId }, ["com.mitchellh.ghostty"])
     }
 }

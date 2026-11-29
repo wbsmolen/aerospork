@@ -6,6 +6,9 @@ struct GeneralSettingsTab: View {
     /// Sparkle's setting is not observable, so the toggle shows this copy. Not read in a build that
     /// cannot check: that would create the updater for nothing.
     @State private var checksAutomatically = Updater.shared.isEnabled && Updater.shared.automaticallyChecksForUpdates
+    /// Read once, when the pane opens: three file checks.
+    @State private var cliInstall = CommandLineToolInstall.offered()
+    @State private var cliInstallFailure: String?
 
     var body: some View {
         Form {
@@ -109,6 +112,23 @@ struct GeneralSettingsTab: View {
                 }
                 // Only in a build that has a feed to check, like the menu's row. Not a config key, so
                 // the writer is not involved.
+                // Only while a zip install has no `aerospork` on `PATH`, so not a permanent row.
+                if let cliInstall {
+                    LabeledContent("Command-line tool") {
+                        HStack(spacing: 6) {
+                            if let cliInstallFailure {
+                                StatusLabel(cliInstallFailure, kind: .error)
+                            }
+                            Button("Install…") {
+                                cliInstall.run { failure in
+                                    cliInstallFailure = failure
+                                    if failure == nil { self.cliInstall = CommandLineToolInstall.offered() }
+                                }
+                            }
+                            .help("Link aerospork into \(CommandLineToolInstall.linkDirectory)")
+                        }
+                    }
+                }
                 if Updater.shared.isEnabled {
                     Toggle("Automatically check for updates", isOn: Binding(
                         get: { checksAutomatically },
@@ -123,6 +143,10 @@ struct GeneralSettingsTab: View {
                 }
             } header: {
                 SectionLabel("About", "info.circle")
+            } footer: {
+                if cliInstall != nil {
+                    SettingsHint("No `aerospork` command is in \(CommandLineToolInstall.pathDirectories.joined(separator: " or ")), where a terminal and scripts look for it. Install links it into \(CommandLineToolInstall.linkDirectory), and macOS asks for an administrator password.")
+                }
             }
         }
         .formStyle(.grouped)

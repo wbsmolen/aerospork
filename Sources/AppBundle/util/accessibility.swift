@@ -2,13 +2,45 @@ import AppKit
 import Common
 import PrivateApi
 
+/// Runs `start` once AeroSpork may use Accessibility: at once when it already may, otherwise after the
+/// grant. The first launch used to quit after the macOS prompt, and the user had to open the app again
+/// once the switch was on. Now it waits in the menu bar, which names what is missing and opens the
+/// System Settings page that grants it.
 @MainActor
-func checkAccessibilityPermissions() {
+func startWhenAccessibilityIsGranted(_ start: @escaping @MainActor () -> Void) {
     let options = [axTrustedCheckOptionPrompt: true]
-    if !AXIsProcessTrustedWithOptions(options as CFDictionary) {
-        resetAccessibility() // Because macOS doesn't reset it for us when the app signature changes...
-        terminateApp()
+    if AXIsProcessTrustedWithOptions(options as CFDictionary) { return start() }
+    resetAccessibility() // Because macOS doesn't reset it for us when the app signature changes...
+    AppLog.session.notice("Waiting for Accessibility permission: no window is managed until it is granted")
+    waitForAccessibility(isTrusted: { AXIsProcessTrusted() }, then: start)
+}
+
+/// Asks `isTrusted` until it says yes, then runs `start` once. macOS posts nothing when the switch turns
+/// on, and `AXIsProcessTrusted` is a local lookup, so once a second costs nothing.
+/// `TrayMenuModel.waitingForAccessibility` is true for as long as it waits.
+///
+/// Startup only. A grant revoked later is `noteTrustLost`'s: the windows are in the tree by then, and
+/// the 30 s sweep starts the refreshes again when it comes back.
+@MainActor @discardableResult
+func waitForAccessibility(
+    isTrusted: @escaping @MainActor () -> Bool,
+    pollEvery interval: Duration = .seconds(1),
+    then start: @escaping @MainActor () -> Void,
+) -> Task<Void, Never> {
+    TrayMenuModel.shared.waitingForAccessibility = true
+    return Task { @MainActor in
+        while !isTrusted() {
+            try? await Task.sleep(for: interval)
+        }
+        TrayMenuModel.shared.waitingForAccessibility = false
+        AppLog.session.notice("Accessibility permission granted: starting")
+        start()
     }
+}
+
+/// The System Settings page with the Accessibility switch.
+@MainActor func openAccessibilitySettings() {
+    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
 }
 
 /// Accessibility can be revoked while AeroSpork runs, and trust is checked only at startup. Untrusted, AX

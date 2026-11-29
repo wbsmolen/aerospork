@@ -99,9 +99,12 @@ final class OwnWindowsAndSingleInstanceTest: XCTestCase {
     func testTheCheckRunsBeforeAnythingWithSideEffects() throws {
         let body = try sourceBody("public func initAppBundle()", in: "Sources/AppBundle/initAppBundle.swift")
         let check = try XCTUnwrap(body.range(of: "exitIfAnotherCopyIsRunning()"))
-        for sideEffect in ["sendCommandToReleaseServer", "interceptTermination(SIGINT)", "WorkspaceMemory.load()", "startUnixSocketServer()"] {
+        // The socket and the observers start from `startManagingWindows`, once Accessibility is granted.
+        for sideEffect in ["sendCommandToReleaseServer", "interceptTermination(SIGINT)", "WorkspaceMemory.load()", "startWhenAccessibilityIsGranted(startManagingWindows)"] {
             let site = try XCTUnwrap(body.range(of: sideEffect), sideEffect)
             XCTAssertLessThan(check.lowerBound, site.lowerBound, "\(sideEffect) runs before the single-instance check")
         }
+        let start = try sourceBody("private func startManagingWindows()", in: "Sources/AppBundle/initAppBundle.swift")
+        XCTAssertTrue(start.contains("startUnixSocketServer()"))
     }
 }

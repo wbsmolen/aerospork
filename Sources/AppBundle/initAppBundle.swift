@@ -95,7 +95,11 @@ func currentCopyIdentity() -> (pid: pid_t, launchDate: Date?) {
     // adoption of each window, and a miss there is permanent for that window.
     WorkspaceMemory.load()
 
-    checkAccessibilityPermissions()
+    // Without the grant, the menu bar waits and says so, and the rest starts once it is on.
+    startWhenAccessibilityIsGranted(startManagingWindows)
+}
+
+@MainActor private func startManagingWindows() {
     startUnixSocketServer()
     GlobalObserver.initObserver()
     ConfigFileWatcher.start() // hot-reload config on external edits

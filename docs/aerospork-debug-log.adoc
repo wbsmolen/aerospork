@@ -1,0 +1,64 @@
+= aerospork-debug-log(1)
+include::util/man-attributes.adoc[]
+:manname: aerospork-debug-log
+// tag::purpose[]
+:manpurpose: Turn verbose tracing on or off in the running app
+// end::purpose[]
+
+// =========================================================== Synopsis
+== Synopsis
+[verse]
+// tag::synopsis[]
+aerospork debug-log [-h|--help] (on|off|toggle)
+
+// end::synopsis[]
+
+// =========================================================== Description
+== Description
+
+// tag::body[]
+`debug-log on` makes AeroSpork trace every refresh and every command to the unified log, at once and with no restart.
+`debug-log off` stops the trace.
+AeroSpork writes the trace at debug level, which the unified log does not keep: only a `log stream --debug` that already runs receives it.
+https://aerospork.app/docs/guide.html#verbose-tracing[Verbose tracing] in the guide has the steps.
+
+Each switch writes `Verbose tracing: on` or `Verbose tracing: off` to the `config` log category, which `log show` finds later.
+The setting lasts until AeroSpork quits.
+To trace from launch, set `AEROSPORK_DEBUG_LOG` in the environment of the app instead.
+
+// =========================================================== Options
+include::util/conditional-options-header.adoc[]
+
+-h, --help:: Print help and exit.
+
+// =========================================================== Arguments
+include::util/conditional-arguments-header.adoc[]
+
+on:: Start the trace.
+off:: Stop the trace.
+toggle:: Start the trace if it is off, and stop it if it is on.
+
+// =========================================================== Exit status
+include::util/exit-status.adoc[]
+
+// =========================================================== Examples
+include::util/conditional-examples-header.adoc[]
+
+* Trace one reproduction of a problem:
++
+----
+aerospork debug-log on
+log stream --debug --predicate 'subsystem == "com.wbs.aerospork"' > aerospork-trace.log
+# reproduce the problem, then Control-C
+aerospork debug-log off
+----
+
+// =========================================================== See also
+include::util/conditional-see-also-header.adoc[]
+
+aerospork(1), aerospork-debug-windows(1)
+
+// end::body[]
+
+// =========================================================== Footer
+include::util/man-footer.adoc[]

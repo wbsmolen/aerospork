@@ -288,8 +288,13 @@ public func allowOnlyCancellationError<T>(isolation: isolated (any Actor)? = #is
 private let debugLogger = OSLog(subsystem: aeroSporkAppId, category: "Debug")
 
 /// Opt-in at runtime, not compile time: a build that ships to users can still be compiled with DEBUG, so an
-/// `#if DEBUG` gate would leave this on for everyone. Set AEROSPORK_DEBUG_LOG=1 to enable.
-public let isDebugLoggingEnabled = ProcessInfo.processInfo.environment["AEROSPORK_DEBUG_LOG"] != nil
+/// `#if DEBUG` gate would leave this on for everyone. Starts on when AEROSPORK_DEBUG_LOG is set, and
+/// `aerospork debug-log on|off` switches it in the running app, with no restart.
+///
+/// ponytail: a plain Bool, read from every thread with no lock, so the gate stays one load. A Bool cannot
+/// tear, and the worst a read racing the switch does is write or skip one trace line. Make it an atomic
+/// if it ever guards more than tracing.
+public nonisolated(unsafe) var isDebugLoggingEnabled = ProcessInfo.processInfo.environment["AEROSPORK_DEBUG_LOG"] != nil
 
 /// `message` is an @autoclosure so the interpolation is never built when logging is off -- this is
 /// called several times per refresh and once per command parse, so eager evaluation was the bulk of

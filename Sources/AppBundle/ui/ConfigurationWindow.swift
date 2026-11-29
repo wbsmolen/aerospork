@@ -44,6 +44,20 @@ public struct ConfigurationWindow: View {
 
     private var selectedPane: SettingsPane { SettingsPane(rawValue: selectedPaneID) ?? .general }
 
+    /// Upstream's config, offered for import while AeroSpork has none of its own.
+    @State private var upstreamConfig: URL?
+
+    private func importConfig(from source: URL) {
+        let imported = userConfigTargetUrl().flatMap { importUpstreamConfig(from: source, to: $0) }
+        if case .failure(let reason) = imported {
+            viewModel.errorMessage = "The config was not imported. \(reason)"
+            return
+        }
+        upstreamConfig = nil
+        _ = reloadConfig()
+        Task { await viewModel.loadConfiguration() }
+    }
+
     public var body: some View {
         VStack(spacing: 0) {
             // The startup error dialog is modal-and-gone. Without a persistent banner, an app
@@ -52,6 +66,12 @@ public struct ConfigurationWindow: View {
                 Banner(Self.fallbackBanner(configLoadFailure ?? ""), kind: .error, action: configFailureIsInTheText ? showInRawToml : nil)
             } else if !configWarnings.isEmpty {
                 Banner(configWarnings.joined(separator: "\n"), kind: .warning)
+            }
+            // A migrating user's first launch runs the default keymap with their config right there.
+            // Here and not in the menu: the menu is a remote control, and this is a one-time edit of
+            // the config, which is what Settings is for.
+            if let upstreamConfig {
+                Banner(upstreamImportBanner(upstreamConfig), kind: .warning, action: ("Import config", { importConfig(from: upstreamConfig) }))
             }
             if viewModel.hasPendingRawEdits, selectedPane != .rawToml {
                 Banner(Self.pendingRawEditsBanner, kind: .warning, action: ("Go to Raw TOML", { selectedPaneID = SettingsPane.rawToml.rawValue }))
@@ -114,7 +134,10 @@ public struct ConfigurationWindow: View {
                 Banner(error, kind: .error, action: recovery(for: error), dividerEdge: .top)
             }
         }
-        .task { await viewModel.loadConfiguration() }
+        .task {
+            upstreamConfig = upstreamConfigToImport(found: searchUserConfig())
+            await viewModel.loadConfiguration()
+        }
         .onAppear {
             // A removed or corrupt stored value must never leave TabView with no selected pane.
             if SettingsPane(rawValue: selectedPaneID) == nil { selectedPaneID = SettingsPane.general.rawValue }

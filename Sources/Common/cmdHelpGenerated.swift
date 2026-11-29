@@ -24,6 +24,11 @@ let config_help_generated = """
 
     See: man aerospork-config
     """
+let debug_log_help_generated = """
+    USAGE: debug-log [-h|--help] (on|off|toggle)
+
+    See: man aerospork-debug-log
+    """
 let debug_windows_help_generated = """
     USAGE: debug-windows [-h|--help] [--window-id <window-id>]
        OR: debug-windows [-h|--help] --tree

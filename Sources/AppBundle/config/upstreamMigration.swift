@@ -23,8 +23,63 @@ func aerospaceConfigLeftBehind(
 /// What to tell a user whose only config is upstream's, or nil when there is nothing to say.
 func upstreamConfigLeftBehindHint() -> String? {
     aerospaceConfigLeftBehind().map {
-        "No AeroSpork config found, but \($0.path) exists. AeroSpork does not read AeroSpace's config; copy it to ~/\(configDotfileName) to use it."
+        "No AeroSpork config found, but \($0.path) exists. AeroSpork does not read AeroSpace's config; import it in Settings, or copy it to ~/\(configDotfileName)."
     }
+}
+
+/// The upstream config Settings offers to import, or nil. Only while AeroSpork has no config of its
+/// own (`found` is the search `readConfig` runs), so an import never replaces one.
+func upstreamConfigToImport(
+    found: ConfigFile?,
+    home: URL = FileManager.default.homeDirectoryForCurrentUser,
+    xdgConfigHome: URL? = ProcessInfo.processInfo.environment["XDG_CONFIG_HOME"].map { URL(filePath: $0) },
+) -> URL? {
+    guard found == .noCustomConfigExists else { return nil }
+    return aerospaceConfigLeftBehind(home: home, xdgConfigHome: xdgConfigHome)
+}
+
+func upstreamImportBanner(_ source: URL) -> String {
+    "No AeroSpork config exists, so the built-in defaults run. Your AeroSpace config, \(source.path), is not read. Import copies it, with AEROSPACE_* variables and aerospace commands renamed, and leaves the original as it is."
+}
+
+/// Copies upstream's config to `target`, created 0600 (`[exec.env-vars]` can hold secrets), with the
+/// upstream names renamed, and leaves `source` as it is. A v1 file then goes through the same v2
+/// rewrite as at startup, with its `.pre-v2` copy. Fails rather than replace a file at `target`.
+/// The caller loads it, and the parse still warns about upstream-only keys.
+@MainActor func importUpstreamConfig(from source: URL, to target: URL) -> Result<Void, String> {
+    let text: String
+    switch readConfigText(at: source) {
+        case .success(let read): text = read
+        case .failure(let reason): return .failure(reason)
+    }
+    func failure(_ what: String) -> String { "Can't create \(target.path): \(what)" }
+    do {
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+    } catch {
+        return .failure(failure(error.localizedDescription))
+    }
+    let fd = open(target.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+    guard fd >= 0 else { return .failure(failure(String(cString: strerror(errno)).lowercased())) }
+    let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    do {
+        try handle.write(contentsOf: Data(renamingUpstreamNames(text).utf8))
+    } catch {
+        try? FileManager.default.removeItem(at: target)
+        return .failure(failure(error.localizedDescription))
+    }
+    migrateConfigToV2(at: target)
+    return .success(())
+}
+
+/// The fixes `upstreamNameWarnings` asks for, on the same lines: `AEROSPACE_*` becomes `AEROSPORK_*`
+/// and a call of the `aerospace` CLI becomes `aerospork`. Comment lines stay as they are.
+@MainActor func renamingUpstreamNames(_ rawToml: String) -> String {
+    rawToml.split(separator: "\n", omittingEmptySubsequences: false).map { (line: Substring) -> String in
+        let line = String(line)
+        if line.trimmingCharacters(in: .whitespaces).hasPrefix("#") { return line }
+        return line.replacing("AEROSPACE_", with: "AEROSPORK_")
+            .replacing(aerospaceCliCall) { $0.output.0.replacing("aerospace", with: "aerospork") }
+    }.joined(separator: "\n")
 }
 
 /// Top-level keys only upstream has, merged into `configParser`. A migrated config usually carries

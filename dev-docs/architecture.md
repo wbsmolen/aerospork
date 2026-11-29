@@ -592,10 +592,15 @@ unified log does not keep, so the records exist only for a `log stream` that is 
 is safe anywhere, including hot paths.
 
 **Rule.** `debugLog` takes its message as an `@autoclosure`, so it does not build the message when
-the trace is off. The trace is on only when `AEROSPORK_DEBUG_LOG` is set at run time, not under
-`#if DEBUG`. **Reason.** A build that ships to users can still be compiled with `DEBUG`, so a
-compile-time gate is not enough. **Test.**
-`PerfInvariantsTest.testDebugLogDoesNotEvaluateItsMessageWhenGateIsOff`.
+the trace is off. The gate is decided at run time, never under `#if DEBUG`: it starts on when
+`AEROSPORK_DEBUG_LOG` is set at launch, and `aerospork debug-log on|off` switches it in the running
+app. The gate stays one unlocked `Bool` load. **Reason.** A build that ships to users can still be
+compiled with `DEBUG`, so a compile-time gate is not enough. Switching it took `launchctl` and a
+restart that had to wait for the old copy to exit, and a lock on every `debugLog` call would cost the
+hot paths for a switch that a racing read gets wrong by one line at most. A command, not a menu item:
+the menu is a remote control, and the trace is read from a terminal anyway. **Test.**
+`PerfInvariantsTest.testDebugLogDoesNotEvaluateItsMessageWhenGateIsOff`,
+`DebugLogCommandTest`.
 
 **Rule.** No bare `print` in a hot file. **Reason.** An unconditional `print` in
 `forceAssignedMonitor` wrote to stdout many times per refresh, and the CLI printed `[DEBUG]` lines on
