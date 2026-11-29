@@ -1017,6 +1017,51 @@ final class WorkspaceMemoryTest: XCTestCase {
         assertEquals(kept.monitors["C"], nil)
     }
 
+    /// An empty declared workspace is only its name, so nothing but the file says which monitor it was on.
+    /// It went back to the main monitor at every restart.
+    func testAnEmptyDeclaredWorkspaceKeepsItsMonitorAcrossARestart() throws {
+        setUpWorkspacesOnTheseMonitors()
+        config.persistentWorkspaces = ["5"]
+        Workspace.garbageCollectUnusedWorkspaces()
+        Workspace.get(byName: "5").assignMonitor(testMonitors[1]) // shown on the right one, then left there
+        WorkspaceMemory.load()
+        WorkspaceMemory.save()
+        WorkspaceMemory.waitForWrites()
+
+        // The restart: the workspace exists again, as a declared one does, with no monitor of its own yet.
+        let file = WorkspaceMemory.fileUrl
+        setUpWorkspacesOnTheseMonitors()
+        config.persistentWorkspaces = ["5"]
+        Workspace.garbageCollectUnusedWorkspaces()
+        assertEquals(Workspace.get(byName: "5").workspaceMonitor.rect.topLeftX, 0, additionalMsg: "the test needs a fresh workspace")
+        WorkspaceMemory.resetForTests()
+        WorkspaceMemory.fileUrlOverride = file
+        WorkspaceMemory.load()
+        // A refresh saves before the startup session restores, and must not forget the monitor meanwhile.
+        withStartup {
+            WorkspaceMemory.save()
+            WorkspaceMemory.waitForWrites()
+        }
+        let written = try JSONDecoder().decode(WorkspaceMemory.State.self, from: Data(contentsOf: file))
+        assertEquals(written.workspaceMonitors["5"]?.displayUUID, rightUuid)
+
+        WorkspaceMemory.restoreVisibleWorkspaces()
+
+        assertEquals(Workspace.get(byName: "5").workspaceMonitor.rect.topLeftX, 3840)
+    }
+
+    /// One that was never on a monitor of its own is not pinned to today's main monitor.
+    func testADeclaredWorkspaceThatWasNeverShownIsNotPinned() throws {
+        setUpWorkspacesOnTheseMonitors()
+        config.persistentWorkspaces = ["5"]
+        Workspace.garbageCollectUnusedWorkspaces()
+        WorkspaceMemory.load()
+        WorkspaceMemory.save()
+        WorkspaceMemory.waitForWrites()
+        let written = try JSONDecoder().decode(WorkspaceMemory.State.self, from: Data(contentsOf: WorkspaceMemory.fileUrl))
+        assertNil(written.workspaceMonitors["5"])
+    }
+
     /// A failed WindowServer read is not proof that every window died: away places and unclaimed entries stay.
     func testAFailedWindowServerReadForgetsNothing() {
         setUpWorkspacesOnTheseMonitors()

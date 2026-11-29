@@ -1228,8 +1228,8 @@ only its name, so a switch back creates the same workspace again.
 
 A declared workspace that you did not switch to yet belongs to the main monitor. With several
 monitors, `workspace next` and `workspace prev` cycle through it on the main monitor until you first
-switch to it on another monitor. After that, it keeps the monitor where it was last. After a
-restart, an empty declared workspace is on the main monitor again.
+switch to it on another monitor. After that, it keeps the monitor where it was last, also across a
+restart.
 
 [#key-notation]
 === Key notation

@@ -447,6 +447,12 @@ The rest of the restore works like this:
 
 - `restoreVisibleWorkspaces` puts each monitor back on the workspace it showed. The focused monitor
   is the exception: it keeps the workspace that focus took from macOS.
+  It also puts each other remembered workspace back on its monitor. That includes an empty declared
+  workspace, which has no window to carry its monitor: the file records the monitor of every
+  workspace that has one of its own (`hasOwnMonitor`), and a save keeps the remembered monitor of a
+  declared workspace until it has one again. A workspace that never had a monitor of its own is
+  not recorded, so it is not pinned to the main monitor of the day. **Test.**
+  `WorkspaceMemoryTest.testAnEmptyDeclaredWorkspaceKeepsItsMonitorAcrossARestart`.
 - `restoreLayout` builds the whole tiling tree of a workspace again from the file each time a window
   arrives, so apps can answer in any order, and normalization can flatten a half-filled container in
   between. It stops when the user changes a layout (`stopRestoringLayouts`). It shares

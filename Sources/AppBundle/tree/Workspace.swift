@@ -228,6 +228,10 @@ extension Workspace {
         assignedMonitorPoint = monitor.rect.topLeftCorner
     }
 
+    /// Whether the workspace was shown on a monitor, or put on one, since it was created. One that was
+    /// not is on whichever monitor is the main one.
+    @MainActor var hasOwnMonitor: Bool { assignedMonitorPoint != nil }
+
     @MainActor var forceAssignedMonitor: Monitor? {
         guard let monitorDescriptions = config.workspaceToMonitorForceAssignment[name] else {
             return nil
