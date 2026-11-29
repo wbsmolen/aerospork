@@ -265,8 +265,10 @@ and updates the Homebrew tap. It needs a Developer ID certificate, a notary prof
    script refuses a tree with uncommitted or untracked files, a HEAD that is not `origin/main`, an
    `updates-site/appcast.xml` that differs from the live feed (the previous release's appcast PR has
    not merged), a version that is not above the newest in the feed, and a `vX.Y.Z` tag that exists
-   but is not at HEAD. A tag at HEAD is reused and an existing GitHub release gets the new archives,
-   so you can run the script again when a step before the site deploy fails. Restore
+   but is not at HEAD. A tag at HEAD is reused, so you can run the script again when a step before
+   the site deploy fails. The script never replaces a release asset: it keeps one whose bytes are
+   this build's, and stops before the tag on one that differs. A rebuild is signed again, so if the
+   failed run uploaded its archives, delete them first (`gh release delete-asset vX.Y.Z <file>`). Restore
    `updates-site/appcast.xml` first (`git checkout updates-site/appcast.xml`) if the run got as far as
    signing it. Once the deploy has landed, the live feed names the new version and the script refuses
    to run again; what is left is the appcast pull request.
@@ -297,7 +299,9 @@ The script makes two archives, and a release needs both:
 
 Before it tags anything, the script runs `run-tests.sh`, builds the release, and checks that both
 unpacked archives pass `stapler validate` and `spctl`. After it publishes, it checks that the appcast
-signature matches the asset that GitHub serves, and that the hosted site serves the signed feed.
+signature matches the asset that GitHub serves, that GitHub serves the same bytes of the distribution
+zip that the build made, and that the hosted site serves the signed feed. The cask hashes the local
+zip, not a download.
 
 > [!WARNING]
 > Never edit `updates-site/appcast.xml` by hand. Builds set `SURequireSignedFeed`, so a client

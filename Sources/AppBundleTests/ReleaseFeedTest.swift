@@ -67,6 +67,21 @@ final class ReleaseFeedTest: XCTestCase {
         }
     }
 
+    /// The cask and the appcast attest to bytes. They must be this build's, not whatever GitHub served, and a
+    /// re-run must never replace an asset that someone may have changed in between.
+    func testPublishingNeverReplacesAnAssetAndTheCaskHashesTheLocalZip() throws {
+        let script = try readRepoFile("script/publish-release.sh")
+        XCTAssertFalse(script.contains("--clobber"))
+        let assetCheck = try XCTUnwrap(script.range(of: #"cmp -s "$work_dir/existing-asset/$name" "$artifact""#))
+        let tag = try XCTUnwrap(script.range(of: #"git tag -a "v$build_version""#))
+        XCTAssertLessThan(assetCheck.lowerBound, tag.lowerBound)
+        let distCheck = try XCTUnwrap(script.range(of: #"cmp -s "$published_dist" "$dist_zip""#))
+        let deploy = try XCTUnwrap(script.range(of: "./script/deploy-site.sh"))
+        XCTAssertLessThan(distCheck.lowerBound, deploy.lowerBound)
+        XCTAssertTrue(script.contains(#"--zip-file "$dist_zip""#), "the cask must hash the local zip")
+        XCTAssertTrue(try readRepoFile("script/build-brew-cask.sh").contains("--zip-file) zip_file="))
+    }
+
     /// `--arch-only` is a smoke check. Without it the build stays universal and notarized: those are what ship.
     func testOnlyTheSmokeBuildSkipsNotarizationAndTheUniversalBinary() throws {
         let script = try readRepoFile("build-release.sh")
