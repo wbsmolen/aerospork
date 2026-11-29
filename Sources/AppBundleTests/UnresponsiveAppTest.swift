@@ -158,6 +158,46 @@ final class UnresponsiveAppTest: XCTestCase {
         XCTAssertTrue(sweep.contains("|| trustBack {"), "nothing refreshes once trust is granted again")
     }
 
+    // MARK: - Accessibility not granted yet at startup
+
+    private final class TrustSwitch {
+        var answers: [Bool]
+        var asked = 0
+        var started = 0
+        init(_ answers: [Bool]) { self.answers = answers }
+    }
+
+    /// The first launch quit after the macOS prompt, and the user had to open the app again. It waits
+    /// now, with the menu bar saying so, and starts once when the switch turns on.
+    func testStartupWaitsForTheGrantAndThenStartsOnce() async {
+        let trust = TrustSwitch([false, false, true])
+        let wait = waitForAccessibility(
+            isTrusted: {
+                trust.asked += 1
+                XCTAssertTrue(TrayMenuModel.shared.waitingForAccessibility, "the menu bar shows the wait")
+                return trust.answers.removeFirst()
+            },
+            pollEvery: .milliseconds(1),
+            then: { trust.started += 1 },
+        )
+        XCTAssertTrue(TrayMenuModel.shared.waitingForAccessibility)
+        await wait.value
+        assertEquals(trust.asked, 3)
+        assertEquals(trust.started, 1)
+        XCTAssertFalse(TrayMenuModel.shared.waitingForAccessibility)
+    }
+
+    func testStartupNoLongerQuitsWithoutTheGrant() throws {
+        let start = try sourceBody("func startWhenAccessibilityIsGranted(", in: "Sources/AppBundle/util/accessibility.swift")
+        XCTAssertFalse(start.contains("terminateApp"))
+        XCTAssertTrue(start.contains("waitForAccessibility("))
+        let initApp = try sourceBody("@MainActor public func initAppBundle()", in: "Sources/AppBundle/initAppBundle.swift")
+        XCTAssertTrue(initApp.contains("startWhenAccessibilityIsGranted(startManagingWindows)"))
+        // A quit while waiting managed nothing: saving then would wipe the last run's memory.
+        let quit = try sourceBody("func beforeTermination() async throws {", in: "Sources/AppBundle/util/appBundleUtil.swift")
+        XCTAssertTrue(quit.contains("if !TrayMenuModel.shared.waitingForAccessibility { await restoreWindowsBeforeQuit() }"))
+    }
+
     func testARevokedTrustLogsOncePerEpisode() {
         _ = noteTrustRegained(isTrusted: true) // whatever an earlier test left
         XCTAssertFalse(noteTrustRegained(isTrusted: true), "no episode, nothing to refresh for")

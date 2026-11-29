@@ -83,6 +83,15 @@ func initTerminationHandler() {
 
 private struct AppServerTerminationHandler: TerminationHandler {
     func beforeTermination() async throws {
+        // A quit while startup waits for Accessibility: no window was ever managed, and a save of the
+        // empty tree would wipe the memory of the last run.
+        if !TrayMenuModel.shared.waitingForAccessibility { await restoreWindowsBeforeQuit() }
+        if isDebug {
+            sendCommandToReleaseServer(args: ["enable", "on"])
+        }
+    }
+
+    private func restoreWindowsBeforeQuit() async {
         // BEFORE the cleanup, which moves every window -- and frozen, so the refresh those moves
         // trigger cannot overwrite this snapshot with the dumped positions.
         WorkspaceMemory.freezeAndSave()
@@ -92,9 +101,6 @@ private struct AppServerTerminationHandler: TerminationHandler {
         TrayMenuModel.shared.isEnabled = false
         refreshScheduler.cancelRunningRefresh()
         await makeAllWindowsVisibleAndRestoreSize()
-        if isDebug {
-            sendCommandToReleaseServer(args: ["enable", "on"])
-        }
     }
 }
 

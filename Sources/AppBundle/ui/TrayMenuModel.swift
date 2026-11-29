@@ -16,6 +16,9 @@ public class TrayMenuModel: ObservableObject {
     /// Drives `MenuBarExtra(isInserted:)`. Defaults to the same value `AppVisibility` derives from a
     /// default `Config`, so the very first `syncAppVisibility()` publishes nothing.
     @Published var showsMenuBarIcon: Bool = true
+    /// Startup waits for the Accessibility grant (`waitForAccessibility`). Nothing is managed meanwhile,
+    /// so the menu says so and opens the page that grants it.
+    @Published var waitingForAccessibility: Bool = false
 }
 
 /// Which of the two ways into the GUI are on screen.

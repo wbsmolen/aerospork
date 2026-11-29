@@ -30,9 +30,9 @@ MIT licensed; see [`legal/`](legal/).
    brew install --cask wbsmolen/tap/aerospork
    ```
 
-2. Open AeroSpork. macOS asks for Accessibility permission, and AeroSpork quits.
+2. Open AeroSpork. macOS asks for Accessibility permission, and AeroSpork waits in the menu bar.
 3. Open System Settings > Privacy & Security > Accessibility, and enable AeroSpork.
-4. Open AeroSpork again. It tiles the windows on your screen.
+4. AeroSpork starts by itself and tiles the windows on your screen.
 5. Try the default bindings: `alt-h/j/k/l` move the focus, `alt-shift-h/j/k/l` move a window,
    `alt-1` to `alt-9` switch workspaces, `alt-shift-2` sends a window to workspace 2, and
    `alt-slash` and `alt-comma` change the layout.

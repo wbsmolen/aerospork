@@ -57,15 +57,16 @@ The unpacked folder also holds the man pages (`manpage/`) and the shell completi
 === Grant Accessibility permission
 
 AeroSpork moves windows through the macOS Accessibility APIs, so it needs Accessibility permission.
-The first time you open AeroSpork, macOS asks for the permission and AeroSpork quits.
+The first time you open AeroSpork, macOS asks for the permission, and AeroSpork waits for it.
 
-. Open AeroSpork. macOS shows a dialog that asks for Accessibility access, and AeroSpork quits.
-. Open System Settings > Privacy & Security > Accessibility.
-. Enable AeroSpork.
-. Open AeroSpork again. Its icon appears in the menu bar, and AeroSpork tiles the windows on your
-  screen.
+. Open AeroSpork. macOS shows a dialog that asks for Accessibility access. A lock icon in the menu
+  bar shows that AeroSpork is waiting.
+. Open System Settings > Privacy & Security > Accessibility. The menu of the lock icon has
+  "Open Accessibility settings…", which opens that page.
+. Enable AeroSpork. Within a second, the workspace chips replace the lock icon, and AeroSpork tiles
+  the windows on your screen.
 
-If AeroSpork quits again, the permission is not enabled. Do the steps again.
+While the lock icon shows, AeroSpork manages no windows and the CLI gets no answer.
 
 [#gatekeeper]
 === If macOS blocks the app
