@@ -802,6 +802,7 @@ extension ConfigurationViewModel {
             var onFocusChanged: [CommandRow] = []
             var onFocusedWorkspaceChanged: [CommandRow] = []
             var onFocusedMonitorChanged: [CommandRow] = []
+            var onModeChanged: [CommandRow] = []
         }
 
         struct Exec: Equatable {
@@ -868,6 +869,7 @@ extension ConfigurationViewModel.Settings {
         .commands("on-focus-changed", \.callbacks.onFocusChanged),
         .commands("on-focused-workspace-changed", \.callbacks.onFocusedWorkspaceChanged),
         .commands("on-focused-monitor-changed", \.callbacks.onFocusedMonitorChanged),
+        .commands("on-mode-changed", \.callbacks.onModeChanged),
     ]
 
     /// The one loader, used for the file the panes show and for reading a rendered save back. Key
