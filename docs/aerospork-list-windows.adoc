@@ -15,6 +15,8 @@ aerospork list-windows [-h|--help] (--workspace <workspace>...|--monitor <monito
                        [--count] [--json]
 aerospork list-windows [-h|--help] --all [--format <output-format>] [--count] [--json]
 aerospork list-windows [-h|--help] --focused [--format <output-format>] [--count] [--json]
+aerospork list-windows [-h|--help] --scratchpad [--pid <pid>] [--app-bundle-id <app-bundle-id>]
+                       [--format <output-format>] [--count] [--json]
 
 // end::synopsis[]
 
@@ -23,8 +25,9 @@ aerospork list-windows [-h|--help] --focused [--format <output-format>] [--count
 
 // tag::body[]
 `list-windows` prints one line for each window that matches every filter.
-Give at least one of `--workspace`, `--monitor`, `--all` and `--focused`.
+Give at least one of `--workspace`, `--monitor`, `--all`, `--focused` and `--scratchpad`.
 `--all` and `--focused` take no other filter.
+A scratchpad window that is put away belongs to no workspace, so only `--scratchpad` lists it.
 
 include::util/cli-only.adoc[]
 
@@ -37,6 +40,11 @@ include::util/all-monitors-option.adoc[]
 
 --focused::
 Print the focused window. When no window has focus, the command exits 1.
+
+--scratchpad::
+Print the scratchpad windows, put away or shown.
+A window that is put away has no workspace and no monitor: `%{workspace}` prints `NULL-WORKSPACE` for it.
+`--pid` and `--app-bundle-id` can narrow the list.
 
 --workspace <workspace>...::
 Print only the windows on the given workspaces.
@@ -92,6 +100,10 @@ include::util/conditional-examples-header.adoc[]
 `aerospork list-windows --focused --format '%{window-id}'`
 * Count the Safari windows on every monitor: +
 `aerospork list-windows --monitor all --app-bundle-id com.apple.Safari --count`
+* Print the scratchpad windows, with the workspace that shows each one: +
+`aerospork list-windows --scratchpad --format '%{window-id} %{app-name} %{workspace}'`
+* Print the frame of each window on the focused workspace: +
+`aerospork list-windows --workspace focused --format '%{window-id} %{window-x} %{window-y} %{window-width} %{window-height}'`
 * Print every window as JSON, with its workspace: +
 `aerospork list-windows --all --json --format '%{window-id} %{app-name} %{window-title} %{workspace}'`
 

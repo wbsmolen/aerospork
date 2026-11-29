@@ -137,6 +137,7 @@ aerospork -h;
 
 <list_windows_filter_flag> ::= --workspace (visible | focused | <workspace>)...
     | --monitor <monitor_id>...
+    | --scratchpad
     | --pid <pid>
     | --app-bundle-id <app_bundle_id>
     ;

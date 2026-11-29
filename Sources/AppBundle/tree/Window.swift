@@ -141,6 +141,18 @@ extension Window {
         set { if newValue { stickyWindowIds.insert(windowId) } else { stickyWindowIds.remove(windowId) } }
     }
 
+    /// What `%{window-x}`, `%{window-y}`, `%{window-width}` and `%{window-height}` report, in points and in the
+    /// global coordinates of every AeroSpork rect. nil for a window that is not on screen: on a workspace that is not
+    /// visible (parked in a corner, which no script wants), minimized, hidden with its app, or put away in the
+    /// scratchpad. A tiled window reports its tile from the last layout, with no round trip to the app. Any other
+    /// window costs one frame read.
+    @MainActor
+    func frameForFormat() async throws -> Rect? {
+        guard nodeWorkspace?.isVisible == true, !(parent is MacosHiddenAppsWindowsContainer) else { return nil }
+        if parent is TilingContainer, !isFullscreen, let rect = lastAppliedLayoutPhysicalRect { return rect }
+        return try await getAxRect()
+    }
+
     @discardableResult
     @MainActor
     func bindAsFloatingWindow(to workspace: Workspace) -> BindingData? {

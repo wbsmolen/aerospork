@@ -1,44 +1,44 @@
-function _aerospork_60
+function _aerospork_63
     set 1 $argv[1]
     true
 end
 
-function _aerospork_43
+function _aerospork_25
     set 1 $argv[1]
     aerospork list-apps --format '%{app-bundle-id}%{tab}%{app-name}'
 end
 
-function _aerospork_50
+function _aerospork_30
     set 1 $argv[1]
     aerospork list-apps --format '%{app-pid}%{tab}%{app-name}'
 end
 
-function _aerospork_31
+function _aerospork_15
     set 1 $argv[1]
     aerospork config --get mode --keys | xargs -I{} aerospork config --get mode.{}.binding --keys
 end
 
-function _aerospork_40
+function _aerospork_39
     set 1 $argv[1]
     aerospork config --get mode --keys
 end
 
-function _aerospork_63
+function _aerospork_62
     set 1 $argv[1]
     aerospork list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}'
 end
 
-function _aerospork_58
+function _aerospork_57
     set 1 $argv[1]
     aerospork list-monitors --format '%{monitor-id}%{tab}%{monitor-name}'
 end
 
-function _aerospork_54
+function _aerospork_49
     set 1 $argv[1]
     aerospork list-workspaces --all
 end
 
-function _aerospork_12
+function _aerospork_46
     set 1 $argv[1]
     aerospork config --major-keys
 end
@@ -167,116 +167,116 @@ function _aerospork
         set COMP_CWORD (count $COMP_WORDS)
     end
 
-    set --local literals "move-mouse" "--count" "mode-changed" "-v" "smart" "macos-native-fullscreen" "mute-toggle" "height" "toggle" "all-monitors-outer-frame" "h_accordion" "all" "--window-id" "monitor-force-center" "list-apps" "flatten-workspace-tree" "mode" "width" "summon-workspace" "focus-back-and-forth" "list-monitors" "h_tiles" "prev" "window-force-center" "trigger-binding" "-h" "move-node-to-workspace" "wrap-around-the-workspace" "enable" "focused-monitor-changed" "--ignore-floating" "--visible" "close-all-windows-but-current" "--help" "--macos-native-hidden" "scratchpad" "off" "move-workspace-to-monitor" "--boundaries" "set" "workspace-back-and-forth" "--quit-if-last-window" "window-lazy-center" "workspace" "--major-keys" "accordion" "--focused" "tiling" "--app-bundle-id" "--mouse" "balance-sizes" "opposite" "sticky" "on" "--auto-back-and-forth" "--version" "--json" "join-with" "reload-config" "--workspace" "floating" "--swap-focus" "--mode" "--boundaries-action" "resize" "visible" "close" "up" "layout" "--fail-if-noop" "--tree" "fail" "list-exec-env-vars" "--focus-follows-window" "split" "--monitor" "--pid" "mute-on" "v_tiles" "monitor-lazy-center" "--keys" "wrap-around-all-monitors" "--wrap-around" "subscribe" "horizontal" "create-implicit-container" "config" "--no-outer-gaps" "focused" "mute-off" "--all-keys" "--show-secrets" "move-node-to-scratchpad" "workspace-windows-changed" "--all" "left" "right" "swap" "--config-path" "--get" "--empty" "tiles" "--no-gui" "dfs-next" "smart-opposite" "--format" "list-modes" "focus-changed" "--dry-run" "window-detected" "move-node-to-monitor" "dfs-prev" "move" "focus" "down" "list-workspaces" "volume" "no" "stop" "debug-windows" "macos-native-minimize" "list-windows" "mouse" "next" "--dfs-index" "open-settings" "fullscreen" "focus-monitor" "focused-workspace-changed" "--current" "v_accordion" "vertical"
+    set --local literals "move-mouse" "--count" "mode-changed" "-v" "smart" "macos-native-fullscreen" "mute-toggle" "height" "toggle" "all-monitors-outer-frame" "h_accordion" "all" "--window-id" "monitor-force-center" "list-apps" "flatten-workspace-tree" "mode" "width" "summon-workspace" "focus-back-and-forth" "list-monitors" "h_tiles" "prev" "window-force-center" "trigger-binding" "-h" "move-node-to-workspace" "wrap-around-the-workspace" "enable" "focused-monitor-changed" "--ignore-floating" "--visible" "close-all-windows-but-current" "--help" "--macos-native-hidden" "scratchpad" "off" "move-workspace-to-monitor" "--boundaries" "set" "workspace-back-and-forth" "--quit-if-last-window" "window-lazy-center" "workspace" "--major-keys" "accordion" "--focused" "tiling" "--app-bundle-id" "--scratchpad" "--mouse" "balance-sizes" "opposite" "sticky" "on" "--auto-back-and-forth" "--version" "--json" "join-with" "reload-config" "--workspace" "floating" "--swap-focus" "--mode" "--boundaries-action" "resize" "visible" "close" "up" "layout" "--fail-if-noop" "--tree" "fail" "list-exec-env-vars" "--focus-follows-window" "split" "--monitor" "--pid" "mute-on" "v_tiles" "monitor-lazy-center" "--keys" "wrap-around-all-monitors" "--wrap-around" "subscribe" "horizontal" "create-implicit-container" "config" "--no-outer-gaps" "focused" "mute-off" "--all-keys" "--show-secrets" "move-node-to-scratchpad" "workspace-windows-changed" "--all" "left" "right" "swap" "--config-path" "--get" "--empty" "tiles" "--no-gui" "dfs-next" "smart-opposite" "--format" "list-modes" "focus-changed" "--dry-run" "window-detected" "move-node-to-monitor" "dfs-prev" "move" "focus" "down" "list-workspaces" "volume" "no" "stop" "debug-windows" "macos-native-minimize" "list-windows" "mouse" "next" "--dfs-index" "open-settings" "fullscreen" "focus-monitor" "focused-workspace-changed" "--current" "v_accordion" "vertical"
 
     set --local descriptions
 
     set --local literal_transitions
-    set literal_transitions[1] "set inputs 1 4 58 36 59 93 38 6 41 65 98 67 107 15 44 69 73 16 111 17 21 75 20 113 114 19 25 26 116 27 117 120 121 122 29 84 51 87 53 126 33 56 127 34 128; set tos 120 31 88 125 67 64 110 61 31 126 117 45 98 91 127 19 76 2 128 124 77 114 31 60 27 121 53 31 129 130 81 30 96 119 131 132 2 104 61 31 80 31 14 31 133"
-    set literal_transitions[2] "set inputs 60; set tos 3"
-    set literal_transitions[6] "set inputs 13 62 83; set tos 7 6 6"
-    set literal_transitions[8] "set inputs 39 64 96 97 115 31 68; set tos 9 10 11 11 11 8 11"
-    set literal_transitions[9] "set inputs 10 44; set tos 8 8"
-    set literal_transitions[10] "set inputs 119 28 72 82; set tos 8 8 8 8"
-    set literal_transitions[11] "set inputs 39 64 31; set tos 138 139 11"
-    set literal_transitions[13] "set inputs 13 88 70; set tos 12 13 13"
-    set literal_transitions[14] "set inputs 88 70 13 37 54; set tos 15 16 17 18 13"
-    set literal_transitions[15] "set inputs 88 70 13 54; set tos 15 85 86 13"
-    set literal_transitions[16] "set inputs 88 70 13 37 54; set tos 85 85 94 18 13"
-    set literal_transitions[18] "set inputs 13 70; set tos 28 31"
-    set literal_transitions[19] "set inputs 11 102 13 22 61 85 48 79 46 131 132; set tos 20 20 21 20 20 20 20 20 20 20 20"
-    set literal_transitions[20] "set inputs 11 22 61 85 102 48 79 46 131 132; set tos 20 20 20 20 20 20 20 20 20 20"
-    set literal_transitions[23] "set inputs 32 2 101 106 57; set tos 32 23 32 22 23"
-    set literal_transitions[24] "set inputs 70 13 74; set tos 24 25 24"
-    set literal_transitions[26] "set inputs 13 70 74; set tos 52 26 26"
-    set literal_transitions[27] "set inputs 13 115 31 68 39 64 96 97 125; set tos 28 11 8 11 9 10 11 11 29"
-    set literal_transitions[30] "set inputs 13 71; set tos 28 31"
-    set literal_transitions[32] "set inputs 32 2 118 101 106 57; set tos 32 23 23 32 22 23"
-    set literal_transitions[33] "set inputs 72 86 119; set tos 34 34 34"
-    set literal_transitions[34] "set inputs 13 39 64; set tos 87 142 33"
-    set literal_transitions[35] "set inputs 11 22 61 85 102 48 79 46 131 132; set tos 20 20 20 20 20 20 20 20 20 20"
-    set literal_transitions[36] "set inputs 3 108 94 110 129 30; set tos 36 36 36 36 36 36"
-    set literal_transitions[38] "set inputs 70; set tos 31"
-    set literal_transitions[40] "set inputs 70 13 74; set tos 40 42 40"
-    set literal_transitions[41] "set inputs 70 13 74; set tos 26 52 26"
-    set literal_transitions[43] "set inputs 96 97 115 68; set tos 31 31 31 31"
-    set literal_transitions[45] "set inputs 13 42; set tos 44 45"
-    set literal_transitions[46] "set inputs 32 2 118 101 106 57 76; set tos 46 47 47 46 48 47 49"
-    set literal_transitions[47] "set inputs 32 2 101 106 57 76; set tos 46 47 46 48 47 49"
-    set literal_transitions[49] "set inputs 12 123 89; set tos 55 55 55"
-    set literal_transitions[51] "set inputs 13 83 74; set tos 50 51 51"
-    set literal_transitions[53] "set inputs 63; set tos 4"
-    set literal_transitions[54] "set inputs 63; set tos 124"
-    set literal_transitions[55] "set inputs 12 2 123 101 106 32 57 89; set tos 55 23 55 32 22 32 23 55"
-    set literal_transitions[56] "set inputs 83 74; set tos 56 56"
-    set literal_transitions[57] "set inputs 12 123 89; set tos 58 58 58"
-    set literal_transitions[58] "set inputs 12 2 77 123 60 106 76 49 57 89; set tos 58 99 100 58 68 101 57 102 99 58"
-    set literal_transitions[59] "set inputs 72 86 119; set tos 60 60 60"
-    set literal_transitions[60] "set inputs 39 64 96 97 13 115 68; set tos 75 59 34 34 97 34 34"
-    set literal_transitions[61] "set inputs 70 13 37 54; set tos 62 63 64 64"
-    set literal_transitions[62] "set inputs 70 13 37 54; set tos 62 90 64 64"
-    set literal_transitions[64] "set inputs 13 70; set tos 70 64"
-    set literal_transitions[65] "set inputs 96 97 124 115 23 68; set tos 66 66 66 66 66 66"
-    set literal_transitions[66] "set inputs 83; set tos 31"
-    set literal_transitions[67] "set inputs 103 109; set tos 67 67"
-    set literal_transitions[68] "set inputs 89 66; set tos 69 69"
-    set literal_transitions[69] "set inputs 77 2 66 60 106 49 57 89 76; set tos 100 99 69 68 101 102 99 69 57"
-    set literal_transitions[72] "set inputs 124 60 23 115 68 96 97 83; set tos 73 113 73 73 73 73 73 112"
-    set literal_transitions[73] "set inputs 60 83; set tos 74 73"
-    set literal_transitions[75] "set inputs 10 44; set tos 60 60"
-    set literal_transitions[76] "set inputs 92; set tos 31"
-    set literal_transitions[77] "set inputs 2 106 57 50 47; set tos 77 78 77 79 79"
-    set literal_transitions[79] "set inputs 118 2 106 57 50 47; set tos 77 77 78 77 79 79"
-    set literal_transitions[80] "set inputs 42; set tos 31"
-    set literal_transitions[81] "set inputs 68 40 7 78 115 90; set tos 31 29 31 31 31 31"
-    set literal_transitions[83] "set inputs 70 13 37 54; set tos 62 90 64 64"
-    set literal_transitions[84] "set inputs 88 70 13 37 54; set tos 15 85 86 18 13"
-    set literal_transitions[85] "set inputs 88 70 13 54; set tos 85 85 94 13"
-    set literal_transitions[88] "set inputs 96 97 13 115 68; set tos 31 31 89 31 31"
-    set literal_transitions[91] "set inputs 2 106 57 35; set tos 91 92 91 93"
-    set literal_transitions[93] "set inputs 118 2 106 57 35; set tos 91 91 92 91 93"
-    set literal_transitions[95] "set inputs 85 132 52; set tos 96 96 96"
-    set literal_transitions[96] "set inputs 13; set tos 28"
-    set literal_transitions[98] "set inputs 130 57; set tos 98 98"
-    set literal_transitions[99] "set inputs 77 2 49 60 57 76 106; set tos 100 99 102 68 99 57 101"
-    set literal_transitions[104] "set inputs 91 45 81 57 100 99; set tos 31 31 105 105 106 31"
-    set literal_transitions[105] "set inputs 57 100 81; set tos 105 106 105"
-    set literal_transitions[108] "set inputs 77 2 60 106 47 95 49 57 76; set tos 100 99 68 101 109 109 102 99 57"
-    set literal_transitions[109] "set inputs 106 2 57; set tos 29 31 31"
-    set literal_transitions[110] "set inputs 124 60 23 115 68 96 97 83; set tos 73 71 73 73 73 73 73 112"
-    set literal_transitions[111] "set inputs 60; set tos 3"
-    set literal_transitions[112] "set inputs 124 115 60 23 68 96 97 83; set tos 73 73 113 73 73 73 73 112"
-    set literal_transitions[114] "set inputs 52 13 85 132; set tos 96 103 96 96"
-    set literal_transitions[117] "set inputs 115 13 104 62 68 96 97 83 112; set tos 6 116 6 117 6 6 6 117 6"
-    set literal_transitions[118] "set inputs 80 43 14 24; set tos 38 38 38 38"
-    set literal_transitions[119] "set inputs 77 2 60 106 47 95 49 57 76; set tos 100 108 68 107 109 109 102 108 57"
-    set literal_transitions[120] "set inputs 70 43 14 24 80; set tos 118 38 38 38 38"
-    set literal_transitions[121] "set inputs 70; set tos 37"
-    set literal_transitions[123] "set inputs 18 5 8 105; set tos 115 115 115 115"
-    set literal_transitions[125] "set inputs 49; set tos 39"
-    set literal_transitions[126] "set inputs 18 5 8 13 105; set tos 115 115 115 122 115"
-    set literal_transitions[127] "set inputs 55 70 124 23 83; set tos 146 146 66 66 144"
-    set literal_transitions[128] "set inputs 124 13 23 115 68 96 97 70 83 74; set tos 51 141 51 51 51 51 51 40 134 128"
-    set literal_transitions[129] "set inputs 2 101 106 47 32 95 57 76; set tos 145 46 147 109 46 109 145 49"
-    set literal_transitions[130] "set inputs 74 70 124 13 83 23; set tos 130 24 56 25 140 56"
-    set literal_transitions[131] "set inputs 70 37 9 54; set tos 143 38 31 38"
-    set literal_transitions[132] "set inputs 3 95 94 108 110 30 129; set tos 36 31 36 36 36 36 36"
-    set literal_transitions[133] "set inputs 124 115 23 68 96 97 83; set tos 66 66 66 66 66 66 65"
-    set literal_transitions[134] "set inputs 124 13 23 115 68 96 97 83 74; set tos 51 135 51 51 51 51 51 134 134"
-    set literal_transitions[136] "set inputs 57 81; set tos 136 136"
-    set literal_transitions[137] "set inputs 55 70; set tos 137 137"
-    set literal_transitions[138] "set inputs 10 44; set tos 11 11"
-    set literal_transitions[139] "set inputs 119 28 72 82; set tos 11 11 11 11"
-    set literal_transitions[140] "set inputs 124 23 83 74; set tos 56 56 140 140"
-    set literal_transitions[142] "set inputs 10 44; set tos 34 34"
-    set literal_transitions[143] "set inputs 37 54; set tos 38 38"
-    set literal_transitions[144] "set inputs 23 124; set tos 66 66"
-    set literal_transitions[145] "set inputs 2 101 106 47 32 95 57 76; set tos 47 46 48 109 46 109 47 49"
-    set literal_transitions[146] "set inputs 55 70; set tos 146 146"
+    set literal_transitions[1] "set inputs 1 4 59 36 60 94 38 6 41 66 99 68 108 15 44 70 74 16 112 17 21 76 20 114 115 19 25 26 117 27 118 121 122 123 29 85 52 88 54 127 33 57 128 34 129; set tos 117 5 88 121 70 65 106 63 5 122 123 93 94 75 124 21 82 2 125 126 79 112 5 91 25 119 54 5 127 128 84 31 37 116 129 130 2 100 63 5 83 5 15 5 131"
+    set literal_transitions[2] "set inputs 61; set tos 3"
+    set literal_transitions[7] "set inputs 13 63 84; set tos 6 7 7"
+    set literal_transitions[9] "set inputs 32 2 102 107 58 77; set tos 52 9 52 8 9 53"
+    set literal_transitions[10] "set inputs 32 2 102 107 58; set tos 11 10 11 12 10"
+    set literal_transitions[11] "set inputs 32 2 119 102 107 58; set tos 11 10 10 11 12 10"
+    set literal_transitions[14] "set inputs 13 84 75; set tos 13 14 14"
+    set literal_transitions[15] "set inputs 89 71 13 37 55; set tos 16 17 18 19 20"
+    set literal_transitions[16] "set inputs 89 71 13 55; set tos 16 32 35 20"
+    set literal_transitions[17] "set inputs 89 71 13 37 55; set tos 32 32 33 19 20"
+    set literal_transitions[19] "set inputs 13 71; set tos 4 5"
+    set literal_transitions[20] "set inputs 13 89 71; set tos 34 20 20"
+    set literal_transitions[21] "set inputs 11 103 13 22 62 86 48 80 46 132 133; set tos 22 22 23 22 22 22 22 22 22 22 22"
+    set literal_transitions[22] "set inputs 11 22 62 86 103 48 80 46 132 133; set tos 22 22 22 22 22 22 22 22 22 22"
+    set literal_transitions[24] "set inputs 84 75; set tos 24 24"
+    set literal_transitions[25] "set inputs 13 116 31 69 39 65 97 98 126; set tos 4 26 27 26 28 29 26 26 30"
+    set literal_transitions[26] "set inputs 39 65 31; set tos 89 102 26"
+    set literal_transitions[27] "set inputs 39 65 97 98 116 31 69; set tos 28 29 26 26 26 27 26"
+    set literal_transitions[28] "set inputs 10 44; set tos 27 27"
+    set literal_transitions[29] "set inputs 120 28 73 83; set tos 27 27 27 27"
+    set literal_transitions[31] "set inputs 13 72; set tos 4 5"
+    set literal_transitions[32] "set inputs 89 71 13 55; set tos 32 32 33 20"
+    set literal_transitions[37] "set inputs 13; set tos 4"
+    set literal_transitions[38] "set inputs 78 2 61 107 47 96 49 50 77 58; set tos 39 40 41 42 43 43 44 40 45 40"
+    set literal_transitions[40] "set inputs 78 2 61 107 49 50 58 77; set tos 39 40 41 42 44 40 40 45"
+    set literal_transitions[41] "set inputs 90 67; set tos 61 61"
+    set literal_transitions[43] "set inputs 107 2 58; set tos 30 5 5"
+    set literal_transitions[45] "set inputs 12 124 90; set tos 142 142 142"
+    set literal_transitions[47] "set inputs 71 13 37 55; set tos 47 46 65 65"
+    set literal_transitions[49] "set inputs 61 84; set tos 48 49"
+    set literal_transitions[51] "set inputs 71 13 75; set tos 51 50 51"
+    set literal_transitions[52] "set inputs 32 2 119 102 107 58 77; set tos 52 9 9 52 8 9 53"
+    set literal_transitions[53] "set inputs 12 124 90; set tos 57 57 57"
+    set literal_transitions[54] "set inputs 64; set tos 56"
+    set literal_transitions[55] "set inputs 64; set tos 126"
+    set literal_transitions[57] "set inputs 12 2 124 102 107 32 58 90; set tos 57 10 57 11 12 11 10 57"
+    set literal_transitions[58] "set inputs 58 82; set tos 58 58"
+    set literal_transitions[59] "set inputs 18 5 8 106; set tos 36 36 36 36"
+    set literal_transitions[60] "set inputs 89 71 13 37 55; set tos 16 32 35 19 20"
+    set literal_transitions[61] "set inputs 78 2 58 67 61 107 49 50 77 90; set tos 39 40 40 61 41 42 44 40 45 61"
+    set literal_transitions[63] "set inputs 71 13 37 55; set tos 47 64 65 65"
+    set literal_transitions[65] "set inputs 13 71; set tos 72 65"
+    set literal_transitions[66] "set inputs 125 61 23 116 69 97 98 84; set tos 49 68 49 49 49 49 49 69"
+    set literal_transitions[67] "set inputs 61; set tos 3"
+    set literal_transitions[69] "set inputs 125 116 61 23 69 97 98 84; set tos 49 49 68 49 49 49 49 69"
+    set literal_transitions[70] "set inputs 104 110; set tos 70 70"
+    set literal_transitions[75] "set inputs 2 107 58 35; set tos 75 74 75 76"
+    set literal_transitions[76] "set inputs 119 2 107 58 35; set tos 75 75 74 75 76"
+    set literal_transitions[78] "set inputs 71; set tos 5"
+    set literal_transitions[79] "set inputs 2 107 58 51 47; set tos 79 80 79 81 81"
+    set literal_transitions[81] "set inputs 119 2 107 58 51 47; set tos 79 79 80 79 81 81"
+    set literal_transitions[82] "set inputs 93; set tos 5"
+    set literal_transitions[83] "set inputs 42; set tos 5"
+    set literal_transitions[84] "set inputs 69 40 7 79 116 91; set tos 5 30 5 5 5 5"
+    set literal_transitions[86] "set inputs 97 98 116 69; set tos 5 5 5 5"
+    set literal_transitions[87] "set inputs 71 13 37 55; set tos 47 46 65 65"
+    set literal_transitions[88] "set inputs 97 98 13 116 69; set tos 5 5 85 5 5"
+    set literal_transitions[89] "set inputs 10 44; set tos 26 26"
+    set literal_transitions[90] "set inputs 73 87 120; set tos 91 91 91"
+    set literal_transitions[91] "set inputs 39 65 97 98 13 116 69; set tos 95 90 96 96 97 96 96"
+    set literal_transitions[93] "set inputs 13 42; set tos 92 93"
+    set literal_transitions[94] "set inputs 131 58; set tos 94 94"
+    set literal_transitions[95] "set inputs 10 44; set tos 91 91"
+    set literal_transitions[96] "set inputs 13 39 65; set tos 113 114 103"
+    set literal_transitions[98] "set inputs 125 13 23 116 69 97 98 84 75; set tos 14 99 14 14 14 14 14 98 98"
+    set literal_transitions[100] "set inputs 92 45 82 58 101 100; set tos 5 5 101 101 71 5"
+    set literal_transitions[101] "set inputs 58 101 82; set tos 101 71 101"
+    set literal_transitions[102] "set inputs 120 28 73 83; set tos 26 26 26 26"
+    set literal_transitions[103] "set inputs 73 87 120; set tos 96 96 96"
+    set literal_transitions[104] "set inputs 37 55; set tos 78 78"
+    set literal_transitions[106] "set inputs 125 61 23 116 69 97 98 84; set tos 49 107 49 49 49 49 49 69"
+    set literal_transitions[109] "set inputs 13 71 75; set tos 108 109 109"
+    set literal_transitions[111] "set inputs 86 133 53; set tos 37 37 37"
+    set literal_transitions[112] "set inputs 53 13 86 133; set tos 37 110 37 37"
+    set literal_transitions[114] "set inputs 10 44; set tos 96 96"
+    set literal_transitions[115] "set inputs 71 13 75; set tos 109 108 109"
+    set literal_transitions[116] "set inputs 78 2 61 107 47 96 49 50 77 58; set tos 39 38 41 62 43 43 44 40 45 38"
+    set literal_transitions[117] "set inputs 71 43 14 24 81; set tos 118 78 78 78 78"
+    set literal_transitions[118] "set inputs 81 43 14 24; set tos 78 78 78 78"
+    set literal_transitions[119] "set inputs 71; set tos 77"
+    set literal_transitions[120] "set inputs 125 23 84 75; set tos 24 24 120 120"
+    set literal_transitions[121] "set inputs 49; set tos 132"
+    set literal_transitions[122] "set inputs 18 5 8 13 106; set tos 36 36 36 73 36"
+    set literal_transitions[123] "set inputs 116 13 105 63 69 97 98 84 113; set tos 7 138 7 123 7 7 7 123 7"
+    set literal_transitions[124] "set inputs 56 71 125 23 84; set tos 145 145 136 136 144"
+    set literal_transitions[125] "set inputs 125 13 23 116 69 97 98 71 84 75; set tos 14 141 14 14 14 14 14 143 98 125"
+    set literal_transitions[127] "set inputs 2 102 107 47 32 96 58 77; set tos 140 52 139 43 52 43 140 53"
+    set literal_transitions[128] "set inputs 75 71 125 13 84 23; set tos 128 51 24 50 120 24"
+    set literal_transitions[129] "set inputs 71 37 9 55; set tos 104 78 5 78"
+    set literal_transitions[130] "set inputs 3 96 95 109 111 30 130; set tos 134 5 134 134 134 134 134"
+    set literal_transitions[131] "set inputs 125 116 23 69 97 98 84; set tos 136 136 136 136 136 136 137"
+    set literal_transitions[133] "set inputs 11 22 62 86 103 48 80 46 132 133; set tos 22 22 22 22 22 22 22 22 22 22"
+    set literal_transitions[134] "set inputs 3 109 95 111 130 30; set tos 134 134 134 134 134 134"
+    set literal_transitions[136] "set inputs 84; set tos 5"
+    set literal_transitions[137] "set inputs 97 98 125 116 23 69; set tos 136 136 136 136 136 136"
+    set literal_transitions[140] "set inputs 2 102 107 47 32 96 58 77; set tos 9 52 8 43 52 43 9 53"
+    set literal_transitions[142] "set inputs 12 2 78 124 61 107 58 49 50 77 90; set tos 142 40 39 142 41 42 40 44 40 45 142"
+    set literal_transitions[143] "set inputs 71 13 75; set tos 143 147 143"
+    set literal_transitions[144] "set inputs 23 125; set tos 136 136"
+    set literal_transitions[145] "set inputs 56 71; set tos 145 145"
+    set literal_transitions[146] "set inputs 56 71; set tos 146 146"
 
-    set --local match_anything_transitions_from 7 24 40 48 37 128 146 122 127 44 133 106 86 5 21 29 82 25 68 101 63 94 111 69 28 103 89 70 50 55 53 39 58 3 124 116 135 97 42 4 22 41 102 72 92 49 52 71 130 100 107 113 121 74 90 78 87 57 147 110 12 17 141
-    set --local match_anything_transitions_to 6 26 41 47 38 41 137 123 137 45 82 136 15 31 35 31 82 24 69 99 83 85 111 69 31 95 43 64 51 55 54 31 58 31 31 117 134 60 40 5 23 41 99 111 91 55 26 72 26 99 108 112 38 73 62 77 34 58 145 111 13 84 128
-    set subword_transitions[115] "set subword_ids 1; set tos 96"
+    set --local match_anything_transitions_from 54 48 34 131 128 125 44 66 99 80 46 106 85 119 105 45 143 142 6 68 56 33 108 139 132 145 64 50 53 39 3 61 138 124 51 77 135 97 126 42 67 4 41 72 92 71 18 62 107 113 30 74 8 73 35 23 57 13 147 110 12 141 115
+    set --local match_anything_transitions_to 55 49 20 135 109 115 40 67 98 79 47 67 86 78 5 142 115 142 7 69 105 32 109 140 5 146 87 51 57 40 5 61 123 146 109 78 135 91 5 40 67 5 61 65 93 58 60 38 66 96 5 75 9 59 16 133 57 14 143 111 10 125 115
+    set subword_transitions[36] "set subword_ids 1; set tos 37"
 
     set --local state 1
     set --local word_index 2
@@ -359,8 +359,8 @@ function _aerospork
         end
     end
 
-    set command_states 7 70 50 55 24 40 53 39 48 58 3 124 37 128 146 122 127 116 135 44 97 42 4 22 41 102 72 133 92 49 52 71 106 86 130 5 100 21 29 107 82 113 25 121 74 90 78 68 101 87 57 63 94 147 110 111 12 69 28 17 103 141 89
-    set command_ids 63 63 63 58 54 60 31 43 60 58 54 40 54 60 54 63 54 63 63 63 63 63 40 60 60 43 60 60 60 58 63 54 12 63 54 31 50 63 60 60 60 54 63 54 54 63 60 54 60 63 58 63 63 60 60 60 63 54 63 63 63 63 63
+    set command_states 54 145 64 50 53 39 48 34 3 61 138 124 131 51 128 77 125 135 44 97 126 66 99 42 67 4 41 72 80 92 71 46 106 85 119 18 105 62 107 45 143 142 113 30 74 8 73 35 6 68 23 57 56 13 147 110 33 12 108 139 141 132 115
+    set command_ids 15 49 62 62 57 30 49 62 49 49 62 49 63 49 49 49 63 63 25 62 39 63 62 63 63 62 49 62 63 62 46 62 63 62 49 62 15 63 49 57 63 57 62 63 63 63 62 62 62 49 62 57 39 62 62 62 62 63 62 63 62 25 63
     if contains $state $command_states
         set --local index (contains --index $state $command_states)
         set --local function_id $command_ids[$index]

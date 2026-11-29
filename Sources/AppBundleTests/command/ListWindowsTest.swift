@@ -7,7 +7,7 @@ final class ListWindowsTest: XCTestCase {
     override func setUp() async throws { setUpWorkspacesForTests() }
 
     func testParse() {
-        assertEquals(parseCommand("list-windows --pid 1").errorOrNil, "Mandatory option is not specified (--focused|--all|--monitor|--workspace)")
+        assertEquals(parseCommand("list-windows --pid 1").errorOrNil, "Mandatory option is not specified (--focused|--all|--monitor|--workspace|--scratchpad)")
         assertNil(parseCommand("list-windows --workspace M --pid 1").errorOrNil)
         assertEquals(parseCommand("list-windows --pid 1 --focused").errorOrNil, "--focused conflicts with other \"filtering\" flags")
         assertEquals(parseCommand("list-windows --pid 1 --all").errorOrNil, "--all conflicts with \"filtering\" flags. Please use '--monitor all' instead of '--all' alias")
@@ -25,6 +25,10 @@ final class ListWindowsTest: XCTestCase {
             parseCommand("list-windows --all --workspace focused").errorOrNil,
             "ERROR: Conflicting options: --all, --workspace")
         assertNil(parseCommand("list-windows --monitor mouse").errorOrNil)
+        assertNil(parseCommand("list-windows --scratchpad --app-bundle-id x").errorOrNil)
+        assertEquals(parseCommand("list-windows --scratchpad --workspace M").errorOrNil, "ERROR: Conflicting options: --scratchpad, --workspace")
+        assertEquals(parseCommand("list-windows --scratchpad --monitor all").errorOrNil, "ERROR: Conflicting options: --monitor, --scratchpad")
+        assertEquals(parseCommand("list-windows --scratchpad --focused").errorOrNil, "--focused conflicts with other \"filtering\" flags")
 
         // --json
         assertEquals(parseCommand("list-windows --all --count --json").errorOrNil, "ERROR: Conflicting options: --count, --json")
@@ -70,6 +74,47 @@ final class ListWindowsTest: XCTestCase {
         ]))
         let json = try XCTUnwrap([objs[0]].formatToJson([.interVar("window-is-floating"), .interVar("window-layout")], ignoreRightPaddingVar: false).getOrNil())
         assertEquals(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: AnyHashable]], [["window-is-floating": false, "window-layout": "tiles"]])
+    }
+
+    /// The tile for a tiled window with no read, one read for a floating one, and nothing for one off screen.
+    func testGeometryVariables() async throws {
+        let visible = focus.workspace
+        let hidden = Workspace.get(byName: "hidden")
+        let tiled = CountingWindow(id: 1, parent: visible.rootTilingContainer, title: "t", frame: Rect(topLeftX: 9, topLeftY: 9, width: 9, height: 9))
+        tiled.lastAppliedLayoutPhysicalRect = Rect(topLeftX: 10, topLeftY: 20.4, width: 300.6, height: 400)
+        let floating = CountingWindow(id: 2, parent: visible, title: "f", frame: Rect(topLeftX: -50, topLeftY: 5, width: 200, height: 100))
+        let parked = CountingWindow(id: 3, parent: hidden, title: "p", frame: Rect(topLeftX: 5000, topLeftY: 5000, width: 1, height: 1))
+        let format = "%{window-id} %{window-x} %{window-y} %{window-width} %{window-height}"
+
+        let text = try await parseCommand("list-windows --all --format '\(format)'").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        assertEquals(text.stdout.sorted(), ["1 10 20 301 400", "2 -50 5 200 100", "3    "])
+        assertEquals([tiled.frameReads, floating.frameReads, parked.frameReads], [0, 1, 0])
+
+        let json = try await parseCommand("list-windows --all --json --format '\(format)'").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        let rows = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(json.stdout.joined(separator: "\n").utf8)) as? [[String: Any]])
+        assertEquals(rows.first { $0["window-id"] as? Int == 2 }?["window-x"] as? Int, -50)
+        assertTrue(rows.first { $0["window-id"] as? Int == 3 }?["window-x"] is NSNull)
+
+        // A format with no geometry reads no frame.
+        _ = try await parseCommand("list-windows --all").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        assertEquals(floating.frameReads, 2)
+    }
+
+    /// A window put away is in no workspace, so only `--scratchpad` lists it, and a shown one lists both ways.
+    func testScratchpadWindows() async throws {
+        let workspace = focus.workspace
+        let away = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
+        let shown = TestWindow.new(id: 2, parent: workspace)
+        TestWindow.new(id: 3, parent: workspace.rootTilingContainer)
+        try await away.moveToScratchpad()
+        shown.isScratchpad = true
+        func list(_ args: String) async throws -> [String] {
+            try await parseCommand("list-windows \(args) --format '%{window-id} %{window-is-scratchpad} %{workspace}'")
+                .cmdOrDie.run(.defaultEnv, .emptyStdin).stdout.sorted()
+        }
+        assertEquals(try await list("--all"), ["2 true \(workspace.name)", "3 false \(workspace.name)"])
+        assertEquals(try await list("--scratchpad"), ["1 true NULL-WORKSPACE", "2 true \(workspace.name)"])
+        assertEquals(try await list("--scratchpad --app-bundle-id nope"), [])
     }
 
     func testFormat() {
@@ -139,15 +184,18 @@ final class ListWindowsTest: XCTestCase {
     }
 }
 
-/// A window whose title read can be counted and delayed.
+/// A window whose title and frame reads can be counted, and whose title read delayed.
 private final class CountingWindow: Window {
     private let fixedTitle: String
+    private let fixedFrame: Rect?
     private let yields: Int
     @MainActor var reads = 0
+    @MainActor var frameReads = 0
 
     @MainActor
-    init(id: UInt32, parent: NonLeafTreeNodeObject, title: String, yields: Int = 0) {
+    init(id: UInt32, parent: NonLeafTreeNodeObject, title: String, yields: Int = 0, frame: Rect? = nil) {
         fixedTitle = title
+        fixedFrame = frame
         self.yields = yields
         super.init(id: id, TestApp.shared, lastFloatingSize: nil, parent: parent, adaptiveWeight: 1, index: INDEX_BIND_LAST)
     }
@@ -159,5 +207,11 @@ private final class CountingWindow: Window {
             for _ in 0 ..< yields { await Task.yield() }
             return fixedTitle
         }
+    }
+
+    @MainActor
+    override func getAxRect() async throws -> Rect? {
+        frameReads += 1
+        return fixedFrame
     }
 }
