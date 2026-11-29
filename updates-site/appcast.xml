@@ -9,6 +9,28 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <description>Updates for AeroSpork, an i3-like tiling window manager for macOS.</description>
         <language>en</language>
         <item>
+            <title>1.6.1</title>
+            <pubDate>Sun, 29 Nov 2026 13:48:28 -0600</pubDate>
+            <link>https://github.com/wbsmolen/aerospork</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
+            <sparkle:version>1.6.1</sparkle:version>
+            <sparkle:shortVersionString>1.6.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<p>Settings panes that are locked while Raw TOML has edits you have not applied now scroll, and a banner no longer makes the Settings window taller than the screen.</p>
+<h3>Changed</h3>
+<ul>
+<li>The update framework is updated to Sparkle 2.10.1, which fixes delta updates on macOS 27.</li>
+</ul>
+<h3>Fixed</h3>
+<ul>
+<li>A Settings pane that is locked while Raw TOML has edits you have not applied scrolls with the wheel or trackpad again, so you can read all of it.</li>
+<li>A banner at the top of the Settings window, such as the one about edits you have not applied, no longer makes the window taller than the screen.</li>
+</ul>
+<p><a href="https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md">Changes in earlier versions</a></p>
+]]></description>
+            <enclosure url="https://github.com/wbsmolen/aerospork/releases/download/v1.6.1/AeroSpork-1.6.1.zip" length="7619591" type="application/octet-stream" sparkle:edSignature="bNAu8wTdxK6wwq2hGYlXGj57Vy3RWEmO5yqix7UbDdazdlpj+KM3dlrpOBlt/pJxcKzD9uwq8zuLt288knDECg=="/>
+        </item>
+        <item>
             <title>1.6.0</title>
             <pubDate>Sun, 29 Nov 2026 12:38:31 -0600</pubDate>
             <link>https://github.com/wbsmolen/aerospork</link>
@@ -94,31 +116,9 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 ]]></description>
             <enclosure url="https://github.com/wbsmolen/aerospork/releases/download/v1.5.1/AeroSpork-1.5.1.zip" length="7513270" type="application/octet-stream" sparkle:edSignature="qRj1fqN3MwNqWQDjxRXgRW1XetUkcYHEqy0n7MA8Petch+BdrEy5B66tboY9CfNel1FbdasmfBjLGANypiQ6AA=="/>
         </item>
-        <item>
-            <title>1.5.0</title>
-            <pubDate>Fri, 27 Nov 2026 09:48:54 -0600</pubDate>
-            <link>https://github.com/wbsmolen/aerospork</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
-            <sparkle:version>1.5.0</sparkle:version>
-            <sparkle:shortVersionString>1.5.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<p>A scratchpad keeps windows out of sight until you call them up, and workspace switches are quicker because hidden windows are no longer moved again on every refresh.</p>
-<h3>Added</h3>
-<ul>
-<li>A window can go to the scratchpad, out of sight and on no workspace, and come back on any workspace: <code>move-node-to-scratchpad</code> puts it away, <code>scratchpad</code> calls it up floating and centred, and puts it away again. <code>scratchpad --app-bundle-id</code> calls up the windows of one app, and a window rule can put new windows there.</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li>Windows on hidden workspaces are no longer moved again on every refresh. macOS keeps a title bar on screen, so a window parked at the bottom edge never sat exactly where AeroSpork put it, and AeroSpork moved it again each time. A workspace switch now takes about 5 ms instead of 13 ms on a typical setup.</li>
-<li>Turning off Accessibility access for AeroSpork while it runs no longer makes it forget every window&#x27;s place and workspace.</li>
-</ul>
-<p><a href="https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md">Changes in earlier versions</a></p>
-]]></description>
-            <enclosure url="https://github.com/wbsmolen/aerospork/releases/download/v1.5.0/AeroSpork-1.5.0.zip" length="7509821" type="application/octet-stream" sparkle:edSignature="iy8uAmeKLiAOdJ0NjQ0VnysTFrWgs5IZ7hQuLRAjpTweCnUmwbDXW34xVGVSUVkpWhoqBbWfdxBxiRAGUH7HDw=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: VfZ4L231MwUd8hKw6+o7bRCoRvBhWK6Kmrg0fCM1v+vn3dxhCN+CYlF2SninqZhM6R5DNeShOtTWOVnEtAPVCA==
-length: 9951
+edSignature: nqxThNVRTbOi5hRDscnhcmP+2Sk6crsdrkije8vHBC7zYcWqVl54LVdlUYZ+AK9YUruRKqjLVmaY74HPfTD7DA==
+length: 9545
 -->
