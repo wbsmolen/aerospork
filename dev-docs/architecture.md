@@ -360,6 +360,13 @@ item 8). A session that waited for another session would deadlock on `sessionGat
 
 **Test.** `RefreshSchedulerTest`, including `testNoCommandStartsANestedSession`.
 
+**Rule.** A session that holds `sessionGate` longer than `abandonAfter` (10 s) no longer holds back
+refreshes, so a refresh can run beside its body. A window that a refresh collects is taken out with
+`unbindForGood`, and `bind(to:)` refuses it after that. **Reason.** The body can hold the window across
+an await and bind it again when the await returns. Nothing collects a window twice, so its tile stayed
+with no window behind it. **Test.**
+`RefreshSchedulerTest.testAWindowCollectedUnderAnAbandonedSessionGetsNoTileBack`.
+
 **Rule.** `MacApp.setFrame` skips the Accessibility writes when a window already has the target
 frame. **Reason.** Each write costs a round trip to the app, and a redundant write redraws the frame
 buffer, which is slow over DisplayLink and USB. **Test.** `AxWriteTest`.
