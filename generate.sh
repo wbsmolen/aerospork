@@ -81,4 +81,8 @@ if test $generate_xcodeproj = 1; then
     export XCODEGEN_AEROSPORK_VERSION=$build_version
     ./script/install-dep.sh --xcodegen
     ./.deps/xcodegen/xcodegen # https://github.com/yonaskolb/XcodeGen
+    # Xcode reads the pins of the workspace, not of the local package, so without this copy the
+    # release build resolves its dependencies afresh. build-release.sh builds from this file only.
+    mkdir -p aerospork.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+    cp Package.resolved aerospork.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 fi

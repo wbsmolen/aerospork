@@ -21,6 +21,7 @@ final class ConfigIntrospectionTest: XCTestCase {
             "start-at-login",
             "automatically-unhide-macos-hidden-apps",
             "auto-move-workspaces-on-monitor-connect",
+            "open-empty-workspaces-on-focused-monitor",
             "enable-normalization-flatten-containers",
             "enable-normalization-opposite-orientation-for-nested-containers",
             "default-root-container-layout",

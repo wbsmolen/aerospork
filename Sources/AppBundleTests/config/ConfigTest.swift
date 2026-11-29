@@ -259,14 +259,7 @@ final class ConfigTest: XCTestCase {
         )
         assertEquals(try? result.get().modes["foo"]?.bindings.count, 1)
         assertEquals(
-            ["""
-                The config contains:
-                1. usage of 'split' command
-                2. enable-normalization-flatten-containers = true
-                These two settings don't play nicely together. 'split' command has no effect when enable-normalization-flatten-containers is enabled.
-
-                My recommendation: keep the normalizations enabled, and prefer 'join-with' over 'split'.
-                """],
+            ["A binding runs 'split' while enable-normalization-flatten-containers is on. \(splitUnderFlattenAdvice)"],
             warnings.descriptions,
         )
     }
@@ -359,10 +352,10 @@ final class ConfigTest: XCTestCase {
         )
         assertEquals(errors.descriptions, [
             "on-window-detected[2]: \'run\' is mandatory key",
-            "on-window-detected[3]: For now, \'move-node-to-workspace\', \'move-node-to-monitor\' or \'move-node-to-scratchpad\' must be the latest instruction in the callback (otherwise it\'s error-prone). Please report your use cases to https://github.com/wbsmolen/aerospork/issues/20",
-            "on-window-detected[4]: For now, only one \'move-node-to-workspace\', \'move-node-to-monitor\' or \'move-node-to-scratchpad\' can be mentioned in \'run\' callback. Please report your use cases to https://github.com/wbsmolen/aerospork/issues/20",
-            "on-window-detected[5]: For now, \'layout floating\', \'layout tiling\', \'fullscreen on\', \'sticky on\', \'move-node-to-workspace\', \'move-node-to-monitor\' and \'move-node-to-scratchpad\' are the only commands that are supported in \'on-window-detected\'. Please report your use cases to https://github.com/wbsmolen/aerospork/issues/20",
-            "on-window-detected[5]: For now, \'move-node-to-workspace\', \'move-node-to-monitor\' or \'move-node-to-scratchpad\' must be the latest instruction in the callback (otherwise it\'s error-prone). Please report your use cases to https://github.com/wbsmolen/aerospork/issues/20",
+            "on-window-detected[3]: For now, \'move-node-to-workspace\', \'move-node-to-monitor\' or \'move-node-to-scratchpad\' must be the latest instruction in the callback (otherwise it\'s error-prone). Please report your use cases to https://github.com/wbsmolen/aerospork/issues",
+            "on-window-detected[4]: For now, only one \'move-node-to-workspace\', \'move-node-to-monitor\' or \'move-node-to-scratchpad\' can be mentioned in \'run\' callback. Please report your use cases to https://github.com/wbsmolen/aerospork/issues",
+            "on-window-detected[5]: For now, \'layout floating\', \'layout tiling\', \'fullscreen on\', \'sticky on\', \'move-node-to-workspace\', \'move-node-to-monitor\' and \'move-node-to-scratchpad\' are the only commands that are supported in \'on-window-detected\'. Please report your use cases to https://github.com/wbsmolen/aerospork/issues",
+            "on-window-detected[5]: For now, \'move-node-to-workspace\', \'move-node-to-monitor\' or \'move-node-to-scratchpad\' must be the latest instruction in the callback (otherwise it\'s error-prone). Please report your use cases to https://github.com/wbsmolen/aerospork/issues",
         ])
     }
 
@@ -519,6 +512,9 @@ final class ConfigTest: XCTestCase {
         # a comment that must survive
         start-at-login = false
         accordion-padding = 30
+        mod = "alt"  # double quotes and a note
+        workspaces = ["1-3", { name = "docs", key = "o" }]
+        on-mode-changed = "exec-and-forget echo $AEROSPORK_MODE"
 
         [gaps]
             inner.horizontal = 10
@@ -544,6 +540,12 @@ final class ConfigTest: XCTestCase {
         let vm = ConfigurationViewModel()
         vm.markLoaded() // nothing edited
         assertEquals(ConfigurationWriter.render(baseText: Self.lossyConfigSample, from: vm), Self.lossyConfigSample)
+
+        // And loaded from that text, so every lossy row is in the view model.
+        let loaded = ConfigurationViewModel()
+        loaded.load(fromText: Self.lossyConfigSample)
+        assertEquals(ConfigurationWriter.render(baseText: Self.lossyConfigSample, from: loaded), Self.lossyConfigSample)
+        assertNil(ConfigurationWriter.refusal(rendered: Self.lossyConfigSample, base: Self.lossyConfigSample, from: loaded))
     }
 
     /// The same invariant, on a file that ends with a newline.

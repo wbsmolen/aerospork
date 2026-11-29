@@ -34,15 +34,15 @@ final class DegradeInsteadOfDieTest: XCTestCase {
         XCTAssertFalse(stale == fresh)
     }
 
-    /// `/tmp` is world-writable and sticky, so another account can create our socket path first, and
-    /// then we can neither remove it nor bind it. That used to be `die`: any local account could stop
+    /// `/tmp` is world-writable and sticky, so another account can create the old socket path first,
+    /// and then we can neither remove it nor bind it. That used to be `die`: any local account could stop
     /// the window manager from starting. A non-empty directory fails `unlink` and `bind` the same way.
     func testACliSocketPathWeCannotBindDoesNotTakeTheAppDown() async throws {
         let squatted = "/tmp/aerospork-test-\(getpid())-\(UInt32.random(in: 0 ... .max))"
         try FileManager.default.createDirectory(atPath: squatted + "/occupied", withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(atPath: squatted) }
 
-        startUnixSocketServer(socketFile: squatted)
+        startUnixSocketServer(socketFiles: [squatted])
         try await Task.sleep(for: .milliseconds(300))
         // Reaching this line is the assertion.
     }

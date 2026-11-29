@@ -1,5 +1,6 @@
 import AppKit
 import Common
+import os
 
 /// The CLI reads stdin before it connects, then does exactly one request/response and closes, so
 /// nothing legitimate is ever slow on the socket. Anything that is, is a stuck or hostile client
@@ -7,21 +8,69 @@ import Common
 /// each write, and waits for the client's hang-up without it (`streamEvents`).
 private let clientFrameTimeoutSec = 30
 
-func startUnixSocketServer(socketFile: String = cliSocketPath(appId: aeroSporkAppId)) {
-    // A thread of its own: the loop never returns, so on `DispatchQueue.global()` it held a pool worker forever.
-    Thread.detachNewThread {
-        guard let listener = UnixSocketListener.bind(to: socketFile) else {
-            // Not `die`. /tmp is world-writable and sticky, so another account can create this path
-            // before us, and then we can neither remove it nor bind it. Dying here would let it stop
-            // the window manager from starting, and everything but the CLI works without the socket.
-            AppLog.server.fault("Can't bind CLI socket \(socketFile, privacy: .public) -- running without the AeroSpork CLI")
-            return
+/// Listens on each of `socketFiles`, each on a thread of its own: the loop never returns, so on
+/// `DispatchQueue.global()` it held a pool worker forever. The first is the socket the CLI tries
+/// first. The rest are the old `/tmp` path, kept for scripts that name it, and a failure there costs
+/// only those scripts.
+func startUnixSocketServer(socketFiles: [String] = cliSocketPaths(appId: aeroSporkAppId)) {
+    for (index, socketFile) in socketFiles.enumerated() {
+        Thread.detachNewThread {
+            guard let listener = UnixSocketListener.bind(to: socketFile) else {
+                // Not `die`. In /tmp, which is world-writable and sticky, another account can create the
+                // path before us, and then we can neither remove it nor bind it. Dying here would let it
+                // stop the window manager from starting, and everything but the CLI works without the socket.
+                if index == 0 {
+                    AppLog.server.fault("Can't bind CLI socket \(socketFile, privacy: .public) -- running without the AeroSpork CLI")
+                } else {
+                    AppLog.server.error("Can't bind the old CLI socket \(socketFile, privacy: .public) -- scripts that name it can't reach AeroSpork, the CLI still can")
+                }
+                return
+            }
+            AppLog.server.notice("CLI socket listening on \(socketFile, privacy: .public)")
+            acceptConnections({ listener.accept() }) { admit($0, slots: cliConnectionSlots) }
         }
-        AppLog.server.notice("CLI socket listening on \(socketFile, privacy: .public)")
-        acceptConnections({ listener.accept() }) { connection in
-            connection.setFrameTimeout(seconds: clientFrameTimeoutSec)
-            Task { await newConnection(connection) }
+    }
+}
+
+/// Each connection holds a thread while it waits on its client, so a status bar that runs the CLI in a
+/// loop that nothing stops could use up the threads of the window manager. `subscribe` streams count
+/// too, and have a lower cap of their own (`EventBroadcaster.maxSubscribers`).
+let maxCliConnections = 64
+private let cliConnectionSlots = ConnectionSlots(limit: maxCliConnections)
+
+/// How many connections are open, out of `limit`. Shared by every listener.
+final class ConnectionSlots: Sendable {
+    let limit: Int
+    private let open = OSAllocatedUnfairLock(initialState: 0)
+    init(limit: Int) { self.limit = limit }
+
+    func take() -> Bool {
+        open.withLock { count in
+            guard count < limit else { return false }
+            count += 1
+            return true
         }
+    }
+
+    func release() { open.withLock { $0 -= 1 } }
+}
+
+/// Serves `connection` while a slot is free. Otherwise it answers with a failure that says why and hangs
+/// up, without reading the request: on the accept thread, a read would wait for a slow client.
+func admit(_ connection: UnixSocketConnection, slots: ConnectionSlots) {
+    connection.setFrameTimeout(seconds: clientFrameTimeoutSec)
+    guard slots.take() else {
+        let refusal = serverAnswer(
+            ExitCode.failure,
+            stderr: "\(aeroSporkAppName) already serves \(slots.limit) CLI connections. Something runs the CLI in a loop: stop it, then try again",
+        )
+        if let data = encodedAnswer(refusal) { connection.sendMessage(data) }
+        connection.close()
+        return
+    }
+    Task {
+        await newConnection(connection)
+        slots.release()
     }
 }
 
@@ -60,17 +109,17 @@ func acceptConnections(_ accept: () -> UnixSocketConnection?, handle: (UnixSocke
 /// The bundle id is the *debug* one in a debug build, but this talks to the release app, which
 /// listens under the same id minus the `.debug` suffix (see Common/appMetadata.swift). Deriving it
 /// keeps the two ids in sync instead of hardcoding a second literal that can rot.
-var releaseServerSocketPath: String {
+var releaseServerSocketPaths: [String] {
     check(isDebug && aeroSporkAppId.hasSuffix(".debug"))
-    return cliSocketPath(appId: String(aeroSporkAppId.dropLast(".debug".count)))
+    return cliSocketPaths(appId: String(aeroSporkAppId.dropLast(".debug".count)))
 }
 
 /// Best effort. It runs on the main actor at launch, before this build's own socket exists, and again at
 /// quit, so a release server that is running but wedged must not hang the debug build: after `timeout`
 /// it gives up.
-func sendCommandToReleaseServer(args: [String], socketPath: String = releaseServerSocketPath, timeout: Duration = .seconds(2)) {
+func sendCommandToReleaseServer(args: [String], socketPaths: [String] = releaseServerSocketPaths, timeout: Duration = .seconds(2)) {
     check(isDebug)
-    guard let socket = UnixSocketConnection.connect(to: socketPath) else { return } // release server not running
+    guard let socket = UnixSocketConnection.connect(toFirstOf: socketPaths) else { return } // release server not running
     defer { socket.close() }
     socket.setFrameTimeout(timeout)
     guard let data = try? JSONEncoder().encode(ClientRequest(args: args, stdin: "")) else { return }
@@ -122,7 +171,9 @@ func shouldLogCliFailure(_ failure: CliFailureKey, last: CliFailureKey?) -> Bool
 @MainActor private var lastCliFailureRepeats = 0
 
 /// Logs a failed socket command, once per run of identical failures, and the run's length when it
-/// ends. Only the socket comes here: keybindings run in-process.
+/// ends. Only the socket comes here: keybindings run in-process. Only the command name is public: its
+/// arguments and its stderr can hold window titles, paths and workspace names, and a bug report
+/// carries the public part of the log.
 @MainActor func logCliAnswer(args: [String], _ answer: ServerAnswer) {
     let failure = answer.exitCode == ExitCode.success ? nil : CliFailureKey(args: args, exitCode: answer.exitCode, stderr: answer.stderr)
     if let failure, !shouldLogCliFailure(failure, last: lastCliFailure) {
@@ -130,12 +181,12 @@ func shouldLogCliFailure(_ failure: CliFailureKey, last: CliFailureKey?) -> Bool
         return
     }
     if let last = lastCliFailure, lastCliFailureRepeats > 0 {
-        AppLog.server.error("'\(last.args.joined(separator: " "), privacy: .public)': previous failure repeated \(lastCliFailureRepeats) times")
+        AppLog.server.error("'\(last.args.first ?? "", privacy: .public) \(last.args.dropFirst().joined(separator: " "), privacy: .private)': previous failure repeated \(lastCliFailureRepeats) times")
     }
     lastCliFailure = failure
     lastCliFailureRepeats = 0
     if let failure {
-        AppLog.server.error("'\(args.joined(separator: " "), privacy: .public)' exited \(failure.exitCode): \(failure.stderr, privacy: .public)")
+        AppLog.server.error("'\(args.first ?? "", privacy: .public) \(args.dropFirst().joined(separator: " "), privacy: .private)' exited \(failure.exitCode): \(failure.stderr, privacy: .private)")
     }
 }
 

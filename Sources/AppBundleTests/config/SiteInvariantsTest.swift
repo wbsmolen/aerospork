@@ -61,6 +61,21 @@ final class SiteInvariantsTest: XCTestCase {
         )
     }
 
+    /// Every page is served with these. Without `nosniff` a browser may run a file as another type
+    /// than it was served as, and without the referrer policy a link off the site tells the next host
+    /// which page the reader came from.
+    func testEveryPageIsServedWithNosniffAndNoReferrer() throws {
+        let hosting = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: projectRoot.appending(path: "firebase.json")))
+                as? [String: Any],
+        )["hosting"] as? [String: Any]
+        let sets = try XCTUnwrap(hosting?["headers"] as? [[String: Any]])
+        let all = try XCTUnwrap(sets.first { $0["source"] as? String == "**" }?["headers"] as? [[String: String]])
+        let headers = Dictionary(uniqueKeysWithValues: all.map { ($0["key"] ?? "", $0["value"] ?? "") })
+        XCTAssertEqual(headers["X-Content-Type-Options"], "nosniff")
+        XCTAssertEqual(headers["Referrer-Policy"], "no-referrer")
+    }
+
     /// A mistyped `href`/`src` is invisible until someone loads the page: the stylesheet 404s and
     /// the site renders as unstyled HTML.
     func testEveryLocalAssetReferencedByThePagesExists() throws {

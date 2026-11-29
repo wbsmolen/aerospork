@@ -24,6 +24,11 @@ let config_help_generated = """
 
     See: man aerospork-config
     """
+let debug_log_help_generated = """
+    USAGE: debug-log [-h|--help] (on|off|toggle)
+
+    See: man aerospork-debug-log
+    """
 let debug_windows_help_generated = """
     USAGE: debug-windows [-h|--help] [--window-id <window-id>]
        OR: debug-windows [-h|--help] --tree
@@ -113,6 +118,8 @@ let list_windows_help_generated = """
                         [--count] [--json]
        OR: list-windows [-h|--help] --all [--format <output-format>] [--count] [--json]
        OR: list-windows [-h|--help] --focused [--format <output-format>] [--count] [--json]
+       OR: list-windows [-h|--help] --scratchpad [--pid <pid>] [--app-bundle-id <app-bundle-id>]
+                        [--format <output-format>] [--count] [--json]
 
     See: man aerospork-list-windows
     """

@@ -36,6 +36,19 @@ Use the Xcode that matches your macOS version, and build through Xcode's toolcha
 > on the TOMLKit manifest, which is why it is opt-in. If a build makes no progress for a minute, stop
 > it, unset `AEROSPORK_SWIFT=swiftly`, and check that step 2 selected the Xcode for your macOS.
 
+`script/setup.sh` sources `script/preflight-toolchain.sh`, so every script checks the toolchain
+first, in under a second, and stops with the fix when one of these is true:
+
+- No developer directory is selected, or it is the Command Line Tools and not Xcode.
+- The selected Xcode has no usable macOS SDK, or its SDK is older than the running macOS.
+- `AEROSPORK_SWIFT=swiftly` on a beta macOS (a build number that ends in a letter).
+- `swift --version` fails, or its major.minor is not the one in `.swift-version`. `TOOLCHAINS` can
+  cause this too.
+
+A script that passes exports `AEROSPORK_PREFLIGHT_DONE`, so the scripts it runs do not check again.
+When a new Xcode ships a newer Swift on purpose, update `.swift-version`. To skip the check for a
+toolchain you know works, set `AEROSPORK_SKIP_PREFLIGHT=1`.
+
 ## Dependencies
 
 Xcode is the only thing you must install. The scripts download the rest.
@@ -59,6 +72,12 @@ Some scripts need tools that `install-dep.sh` does not install:
 `script/setup.sh` replaces `PATH` with `.deps/bin:/bin:/usr/bin` so that a build cannot use whatever
 else is installed. It links each tool in this table into `.deps/bin` when it finds the tool.
 
+`Package.resolved` pins the Swift packages, Sparkle and TOMLKit, to exact revisions. `generate.sh`
+copies it into `aerospork.xcodeproj`, because Xcode reads the pins of the workspace and not those of
+the local package. `build-release.sh` builds the CLI and the app from those pins only, and fails if
+the checkouts under `.xcode-build/SourcePackages` are not the pinned revisions. To move a package,
+change `Package.swift`, run `swift package update <name>`, and commit the new `Package.resolved`.
+
 ## Scripts
 
 | Script | What it does | Output |
@@ -69,11 +88,12 @@ else is installed. It links each tool in this table into `.deps/bin` when it fin
 | `run-debug.sh` | Builds only the app, then runs the bare binary `.debug/aerosporkApp` in the terminal. Arguments go to the binary. | — |
 | `run-cli.sh` | Builds only the CLI, then runs it. Arguments go to `aerospork`. | — |
 | `run-tests.sh` | The full check. See [What run-tests.sh checks](#what-run-testssh-checks). | — |
+| `run-e2e.sh` | The live e2e tier, on request only: a debug copy, throwaway windows, assertions on the CLI. `--list` prints the cases. See `dev-docs/testing.md`, "The live e2e tier". | `.debug/e2e/` |
 | `format.sh` | Runs SwiftFormat, which rewrites files in place, then SwiftLint, which only reports. | — |
 | `generate.sh` | Regenerates the `*Generated.swift` files and `aerospork.xcodeproj`. `--ignore-xcodeproj` skips the project. `--all` regenerates everything. | — |
 | `build-docs.sh` | Builds the site and the man pages from `docs/`. | `.site/`, `.man/` |
 | `build-shell-completion.sh` | Regenerates the completions from `grammar/commands-bnf-grammar.txt`. The output is in git. To try it, run `source ./shell-completion/zsh/_aerospork`. | `shell-completion/` |
-| `build-release.sh` | Builds the universal Release configuration with Xcode, signs it, and notarizes it when it can. `--build-version X.Y.Z` sets the version. | `.release/` |
+| `build-release.sh` | Builds the universal Release configuration with Xcode, signs it, and notarizes it when it can. `--build-version X.Y.Z` sets the version. `--arch-only` builds for this Mac's architecture only and never notarizes: a smoke check of the Release configuration. | `.release/` |
 | `install-from-sources.sh` | Runs `build-release.sh`, then installs the result as the `aerospork-dev` Homebrew cask. `--dont-rebuild` skips the build. | — |
 | `script/publish-release.sh` | Cuts a release. See [Cutting a release](#cutting-a-release). | — |
 | `script/deploy-site.sh` | Deploys `updates-site/` and `.site/` to the hosted site. `publish-release.sh` calls it. | — |
@@ -91,7 +111,7 @@ else is installed. It links each tool in this table into `.deps/bin` when it fin
 1. `generate.sh --all`. The script records `git status` before this step and compares it right after.
    If the tree changed, the generated files are out of date: commit what `generate.sh` wrote. Local
    work and untracked files do not fail it.
-2. `swiftformat --lint`, `swiftlint lint`, `shellcheck -S warning ./*.sh script/*.sh`,
+2. `swiftformat --lint`, `swiftlint lint`, `shellcheck -S warning ./*.sh script/*.sh script/git-hooks/* script/e2e/*.sh`,
    `py_compile` of `script/*.py`, and the self-check of `script/release-notes-html.py`. None of them
    rewrites a file.
 3. `build-debug.sh`, then a count of build warnings, which never fails the run.
@@ -102,6 +122,8 @@ else is installed. It links each tool in this table into `.deps/bin` when it fin
    a test created or changed a file in the repository, which regenerating will not fix. Find the test.
 
 The project has no CI service. `build-release.sh` is the only build of the Release configuration.
+A release pull request runs `AEROSPORK_SWIFT=xcrun ./build-release.sh --arch-only` once, so that a
+Release-only compile error or a signing fault shows up in minutes and not at publish time.
 
 ## Run a debug copy
 
@@ -134,7 +156,14 @@ To read the always-on records of the last hour:
 log show --last 1h --predicate 'subsystem == "com.wbs.aerospork.debug"' --style compact
 ```
 
-To see the verbose trace, set `AEROSPORK_DEBUG_LOG`, restart the debug copy, and stream the log:
+To see the verbose trace, stream the log and switch the trace on in the running debug copy:
+
+```bash
+log stream --debug --predicate 'subsystem == "com.wbs.aerospork.debug"'   # in one terminal
+./run-cli.sh debug-log on                                                # in another; off when you finish
+```
+
+To trace from launch, set `AEROSPORK_DEBUG_LOG` and restart the debug copy instead:
 
 1. Run `launchctl setenv AEROSPORK_DEBUG_LOG 1`.
 2. Restart the debug copy, so that it gets the variable. Wait for the old process to exit, or `open`
@@ -155,8 +184,8 @@ find it later, so start `log stream` before you reproduce the problem. In Consol
 subsystem and enable **Action > Include Debug Messages**. `dev-docs/architecture.md`, "Logging",
 explains the two channels.
 
-To count the apps that move a parked window without a `kAXMoved` or `kAXResized` notification, set
-`AEROSPORK_DEBUG_LOG` and restart the debug copy as above, then leave this running during normal use:
+To count the apps that move a parked window without a `kAXMoved` or `kAXResized` notification, switch
+the trace on as above, then leave this running during normal use:
 
 ```bash
 log stream --debug --predicate 'subsystem == "com.wbs.aerospork.debug" AND eventMessage CONTAINS "Parked window moved without a notification"'
@@ -186,9 +215,10 @@ name. On an Apple Development certificate, that part of the name is the ID of an
 read from the name looks correct and then fails at signing. `build-release.sh` fails before the
 universal build when it finds no identity.
 
-**Sparkle** puts a framework with its own XPC helpers in `Contents/Frameworks`. `build-release.sh`
-copies it with `cp -R`, which keeps the symlinks of the framework, and signs the nested code deepest
-first before it seals the bundle. It then checks that each nested Mach-O file has its own signature.
+**Sparkle** puts a framework with its own helpers in `Contents/Frameworks`. `build-release.sh`
+copies it with `cp -R`, which keeps the symlinks of the framework, removes the Downloader and Installer
+XPC services, which only a sandboxed app uses, and signs the nested code deepest first before it seals
+the bundle. It then checks that each nested Mach-O file has its own signature.
 
 **The Sparkle keys** `SUFeedURL` and `SUPublicEDKey` come from the `info:` `properties:` block in
 `project.yml`. Do not move them to `INFOPLIST_KEY_*` settings. Xcode accepts that prefix only for keys
@@ -244,8 +274,10 @@ and updates the Homebrew tap. It needs a Developer ID certificate, a notary prof
    script refuses a tree with uncommitted or untracked files, a HEAD that is not `origin/main`, an
    `updates-site/appcast.xml` that differs from the live feed (the previous release's appcast PR has
    not merged), a version that is not above the newest in the feed, and a `vX.Y.Z` tag that exists
-   but is not at HEAD. A tag at HEAD is reused and an existing GitHub release gets the new archives,
-   so you can run the script again when a step before the site deploy fails. Restore
+   but is not at HEAD. A tag at HEAD is reused, so you can run the script again when a step before
+   the site deploy fails. The script never replaces a release asset: it keeps one whose bytes are
+   this build's, and stops before the tag on one that differs. A rebuild is signed again, so if the
+   failed run uploaded its archives, delete them first (`gh release delete-asset vX.Y.Z <file>`). Restore
    `updates-site/appcast.xml` first (`git checkout updates-site/appcast.xml`) if the run got as far as
    signing it. Once the deploy has landed, the live feed names the new version and the script refuses
    to run again; what is left is the appcast pull request.
@@ -276,7 +308,9 @@ The script makes two archives, and a release needs both:
 
 Before it tags anything, the script runs `run-tests.sh`, builds the release, and checks that both
 unpacked archives pass `stapler validate` and `spctl`. After it publishes, it checks that the appcast
-signature matches the asset that GitHub serves, and that the hosted site serves the signed feed.
+signature matches the asset that GitHub serves, that GitHub serves the same bytes of the distribution
+zip that the build made, and that the hosted site serves the signed feed. The cask hashes the local
+zip, not a download.
 
 > [!WARNING]
 > Never edit `updates-site/appcast.xml` by hand. Builds set `SURequireSignedFeed`, so a client

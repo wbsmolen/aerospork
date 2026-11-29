@@ -9,10 +9,15 @@ build_version="0.0.0-SNAPSHOT"
 # never existed in any keychain -- so a plain `./build-release.sh` built everything and then died at
 # the CLI signing step with "no identity found", after ~10 minutes of work.
 codesign_identity=""
+# --arch-only: a smoke check of the Release configuration for this Mac's architecture, which a release
+# pull request runs once. Release-only compile errors and signing faults show up in minutes, not at
+# publish time. It skips notarization and the universal-binary checks. Nothing is ever published here.
+arch_only=false
 while test $# -gt 0; do
     case $1 in
         --build-version) build_version="$2"; shift 2;;
         --codesign-identity) codesign_identity="$2"; shift 2;;
+        --arch-only) arch_only=true; shift 1;;
         *) echo "Unknown option $1" > /dev/stderr; exit 1 ;;
     esac
 done
@@ -69,12 +74,20 @@ EOF
 ./script/check-uncommitted-files.sh
 ./generate.sh --build-version "$build_version" --codesign-identity "$codesign_identity"
 
+swift_arch_flags=(--arch arm64 --arch x86_64)
+xcode_arch_settings=()
+if "$arch_only"; then
+    swift_arch_flags=(--arch "$(uname -m)")
+    xcode_arch_settings=(ARCHS="$(uname -m)")
+fi
+
 generate-git-hash
-swift build -c release --arch arm64 --arch x86_64 --product aerospork # CLI
+# The CLI builds from Package.resolved and nothing newer, as the app does below.
+swift build -c release "${swift_arch_flags[@]}" --only-use-versions-from-resolved-file --product aerospork # CLI
 # SwiftPM moved the universal product out of .build/apple/Products/Release (it is
 # .build/out/Products/Release on Swift 6.x), so the old hardcoded path silently stopped existing and
 # the `cp` below died. Ask the toolchain where it put the binary instead of guessing.
-cli_bin_path="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path | tail -1)"
+cli_bin_path="$(swift build -c release "${swift_arch_flags[@]}" --show-bin-path | tail -1)"
 
 rm -rf .release && mkdir .release
 
@@ -86,16 +99,50 @@ xcodebuild -version
 # `aerospork` executable product in Package.swift. When it picks the package it builds a bare
 # Mach-O, reports "BUILD SUCCEEDED", and the next line fails on a missing AeroSpork.app -- after
 # the full universal build. Naming the project makes the choice deterministic.
+#
+# The two package flags make Xcode build the revisions in Package.resolved, which generate.sh copies
+# into the workspace, and fail rather than resolve anything else: a moved upstream tag would otherwise
+# put other code into a signed release.
 xcodebuild-pretty .release/xcodebuild.log clean build \
     -project aerospork.xcodeproj \
     -scheme aerospork \
     -destination "generic/platform=macOS" \
     -configuration "$xcode_configuration" \
-    -derivedDataPath .xcode-build
+    -derivedDataPath .xcode-build \
+    -onlyUsePackageVersionsFromResolvedFile \
+    -disableAutomaticPackageResolution \
+    ${xcode_arch_settings[@]+"${xcode_arch_settings[@]}"}
+
+# And check it, since a flag that stops working fails soft: every checkout Xcode built from must be
+# the revision Package.resolved pins.
+python3 - Package.resolved .xcode-build/SourcePackages/workspace-state.json <<'EOF'
+import json, sys
+pinned = {p["identity"]: p["state"]["revision"] for p in json.load(open(sys.argv[1]))["pins"]}
+built = {d["packageRef"]["identity"]: d["state"].get("checkoutState", {}).get("revision")
+         for d in json.load(open(sys.argv[2]))["object"]["dependencies"]}
+if built != pinned:
+    print("!!! The release built other package revisions than Package.resolved pins !!!", file=sys.stderr)
+    for name in sorted(n for n in set(pinned) | set(built) if pinned.get(n) != built.get(n)):
+        print(f"    {name}: pinned {pinned.get(name)}, built {built.get(name)}", file=sys.stderr)
+    sys.exit(1)
+EOF
 
 # -R, not -r: a framework's Versions/Current and top-level stubs are symlinks, and flattening
 # them into regular files makes codesign fail with "bundle format is ambiguous".
 cp -R ".xcode-build/Build/Products/$xcode_configuration/AeroSpork.app" .release
+
+# Sparkle's Downloader and Installer XPC services serve only sandboxed apps that opt in with
+# SUEnableDownloaderService or SUEnableInstallerLauncherService. AeroSpork is not sandboxed and sets
+# neither, so the services never run: they are signed code in the bundle for nothing. Updates go
+# through Autoupdate and Updater.app, which stay. Opting in later means keeping the services.
+sparkle_framework=.release/AeroSpork.app/Contents/Frameworks/Sparkle.framework
+for key in SUEnableDownloaderService SUEnableInstallerLauncherService; do
+    if /usr/libexec/PlistBuddy -c "Print :$key" .release/AeroSpork.app/Contents/Info.plist > /dev/null 2>&1; then
+        echo "!!! $key is set in Info.plist: Sparkle needs its XPC services, so do not strip them !!!"
+        exit 1
+    fi
+done
+rm -rf "$sparkle_framework/XPCServices" "$sparkle_framework/Versions/Current/XPCServices"
 cp -r "$cli_bin_path/aerospork" .release
 
 ################
@@ -118,16 +165,14 @@ codesign -s "$codesign_identity" --options runtime --timestamp .release/aerospor
 # because that is the classic notarization rejection.
 # Sign Sparkle's nested code BEFORE the CLI and the outer bundle. Signing is inside-out: sealing
 # the app first and then touching anything inside it invalidates the outer signature, which
-# notarization rejects. Sparkle's XPC helpers each need their own signature.
+# notarization rejects. Sparkle's helpers each need their own signature.
 if test -d .release/AeroSpork.app/Contents/Frameworks; then
     # Deepest first, so each nested bundle is sealed before the thing that contains it. Sparkle's
     # helpers live at fixed paths inside the framework, so they are named rather than globbed --
     # a glob also matched Versions/B/... and signed the same code twice through two paths, which
     # is how the framework ended up reported as an ambiguous bundle format.
-    sparkle=.release/AeroSpork.app/Contents/Frameworks/Sparkle.framework
+    sparkle=$sparkle_framework
     for nested in \
-        "$sparkle/Versions/Current/XPCServices/Downloader.xpc" \
-        "$sparkle/Versions/Current/XPCServices/Installer.xpc" \
         "$sparkle/Versions/Current/Updater.app" \
         "$sparkle/Versions/Current/Autoupdate" \
         "$sparkle"
@@ -328,8 +373,10 @@ if test "$(/usr/libexec/PlistBuddy -c "Print :SUVerifyUpdateBeforeExtraction" .r
     exit 1
 fi
 
-check-universal-binary .release/AeroSpork.app/Contents/MacOS/AeroSpork
-check-universal-binary .release/aerospork
+if ! "$arch_only"; then
+    check-universal-binary .release/AeroSpork.app/Contents/MacOS/AeroSpork
+    check-universal-binary .release/aerospork
+fi
 
 check-contains-hash .release/AeroSpork.app/Contents/MacOS/AeroSpork
 check-contains-hash .release/aerospork
@@ -339,7 +386,11 @@ codesign -v .release/aerospork
 
 # Notarize the .app before it is zipped, so the stapled ticket travels inside the archive and the
 # app validates on a machine that is offline or behind a firewall.
-notarize .release/AeroSpork.app
+if "$arch_only"; then
+    echo "--arch-only: not notarized, and the binaries are $(uname -m) only. Do not ship this build."
+else
+    notarize .release/AeroSpork.app
+fi
 
 # The standalone .release/aerospork is deliberately NOT notarized separately. It is the same binary
 # that was embedded at Contents/MacOS/aerospork-cli before the .app was notarized, so it is already

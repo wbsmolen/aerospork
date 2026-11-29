@@ -1,0 +1,6 @@
+#!/bin/bash
+# Opt-in: `git config core.hooksPath script/git-hooks` runs the full check before every push.
+# It checks the working tree, which is the pushed commit when the tree is clean. AEROSPORK_SWIFT and
+# DEVELOPER_DIR pass through to run-tests.sh. `git push --no-verify` skips it once.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec ./run-tests.sh < /dev/null

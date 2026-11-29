@@ -1,36 +1,36 @@
-_aerospork_cmd_59 () {
+_aerospork_cmd_61 () {
     true
 }
 
-_aerospork_cmd_42 () {
-    aerospork list-apps --format '%{app-bundle-id}%{tab}%{app-name}'
-}
-
-_aerospork_cmd_49 () {
+_aerospork_cmd_10 () {
     aerospork list-apps --format '%{app-pid}%{tab}%{app-name}'
 }
 
-_aerospork_cmd_30 () {
+_aerospork_cmd_32 () {
+    aerospork list-apps --format '%{app-bundle-id}%{tab}%{app-name}'
+}
+
+_aerospork_cmd_42 () {
     aerospork config --get mode --keys | xargs -I{} aerospork config --get mode.{}.binding --keys
 }
 
-_aerospork_cmd_39 () {
+_aerospork_cmd_38 () {
     aerospork config --get mode --keys
 }
 
-_aerospork_cmd_62 () {
+_aerospork_cmd_59 () {
     aerospork list-windows --all --format '%{window-id}%{tab}%{app-name} - %{window-title}'
 }
 
-_aerospork_cmd_57 () {
+_aerospork_cmd_62 () {
     aerospork list-monitors --format '%{monitor-id}%{tab}%{monitor-name}'
 }
 
-_aerospork_cmd_53 () {
+_aerospork_cmd_60 () {
     aerospork list-workspaces --all
 }
 
-_aerospork_cmd_11 () {
+_aerospork_cmd_56 () {
     aerospork config --major-keys
 }
 
@@ -140,115 +140,116 @@ _aerospork () {
     local words cword
     _get_comp_words_by_ref -n "$COMP_WORDBREAKS" words cword
 
-    local -a literals=(move-mouse --count mode-changed -v smart macos-native-fullscreen mute-toggle height toggle all-monitors-outer-frame h_accordion all --window-id monitor-force-center list-apps flatten-workspace-tree mode width summon-workspace focus-back-and-forth list-monitors h_tiles prev window-force-center trigger-binding -h move-node-to-workspace wrap-around-the-workspace enable focused-monitor-changed --ignore-floating --visible close-all-windows-but-current --help --macos-native-hidden scratchpad off move-workspace-to-monitor --boundaries set workspace-back-and-forth --quit-if-last-window window-lazy-center workspace --major-keys accordion --focused tiling --app-bundle-id --mouse balance-sizes opposite sticky on --auto-back-and-forth --version --json join-with reload-config --workspace floating --swap-focus --mode --boundaries-action resize visible close up layout --fail-if-noop --tree fail list-exec-env-vars --focus-follows-window split --monitor --pid mute-on v_tiles monitor-lazy-center --keys wrap-around-all-monitors --wrap-around subscribe horizontal create-implicit-container config --no-outer-gaps focused mute-off --all-keys --show-secrets move-node-to-scratchpad workspace-windows-changed --all left right swap --config-path --get --empty tiles --no-gui dfs-next smart-opposite --format list-modes focus-changed --dry-run window-detected move-node-to-monitor dfs-prev move focus down list-workspaces volume no stop debug-windows macos-native-minimize list-windows mouse next --dfs-index open-settings fullscreen focus-monitor focused-workspace-changed --current v_accordion vertical)
+    local -a literals=(move-mouse --count mode-changed -v smart macos-native-fullscreen mute-toggle height toggle all-monitors-outer-frame h_accordion all --window-id monitor-force-center list-apps flatten-workspace-tree mode width summon-workspace focus-back-and-forth list-monitors h_tiles prev window-force-center trigger-binding -h move-node-to-workspace wrap-around-the-workspace enable focused-monitor-changed --ignore-floating --visible close-all-windows-but-current --help --macos-native-hidden scratchpad off move-workspace-to-monitor --boundaries set workspace-back-and-forth --quit-if-last-window window-lazy-center workspace --major-keys accordion --focused tiling --app-bundle-id --scratchpad --mouse balance-sizes opposite sticky on --auto-back-and-forth --version --json join-with reload-config --workspace floating --swap-focus --mode window-layout-changed --boundaries-action debug-log resize visible close up layout --fail-if-noop --tree fail list-exec-env-vars --focus-follows-window split --monitor --pid mute-on v_tiles monitor-lazy-center --keys wrap-around-all-monitors --wrap-around subscribe horizontal create-implicit-container config --no-outer-gaps focused mute-off --all-keys --show-secrets move-node-to-scratchpad workspace-windows-changed --all left right swap --config-path --get --empty tiles --no-gui dfs-next smart-opposite --format list-modes focus-changed --dry-run window-detected move-node-to-monitor dfs-prev move focus down list-workspaces volume no stop debug-windows macos-native-minimize list-windows mouse next --dfs-index open-settings fullscreen focus-monitor focused-workspace-changed --current v_accordion vertical)
 
     declare -A literal_transitions
-    literal_transitions[0]="([0]=119 [3]=30 [57]=87 [35]=124 [58]=66 [92]=63 [37]=109 [5]=60 [40]=30 [64]=125 [97]=116 [66]=44 [106]=97 [14]=90 [43]=126 [68]=18 [72]=75 [15]=1 [110]=127 [16]=123 [20]=76 [74]=113 [19]=30 [112]=59 [113]=26 [18]=120 [24]=52 [25]=30 [115]=128 [26]=129 [116]=80 [119]=29 [120]=95 [121]=118 [28]=130 [83]=131 [50]=1 [86]=103 [52]=60 [125]=30 [32]=79 [55]=30 [126]=13 [33]=30 [127]=132)"
-    literal_transitions[1]="([59]=2)"
-    literal_transitions[5]="([12]=6 [61]=5 [82]=5)"
-    literal_transitions[7]="([38]=8 [63]=9 [95]=10 [96]=10 [114]=10 [30]=7 [67]=10)"
-    literal_transitions[8]="([9]=7 [43]=7)"
-    literal_transitions[9]="([118]=7 [27]=7 [71]=7 [81]=7)"
-    literal_transitions[10]="([38]=137 [63]=138 [30]=10)"
-    literal_transitions[12]="([12]=11 [87]=12 [69]=12)"
-    literal_transitions[13]="([87]=14 [69]=15 [12]=16 [36]=17 [53]=12)"
-    literal_transitions[14]="([87]=14 [69]=84 [12]=85 [53]=12)"
-    literal_transitions[15]="([87]=84 [69]=84 [12]=93 [36]=17 [53]=12)"
-    literal_transitions[17]="([12]=27 [69]=30)"
-    literal_transitions[18]="([10]=19 [101]=19 [12]=20 [21]=19 [60]=19 [84]=19 [47]=19 [78]=19 [45]=19 [130]=19 [131]=19)"
-    literal_transitions[19]="([10]=19 [21]=19 [60]=19 [84]=19 [101]=19 [47]=19 [78]=19 [45]=19 [130]=19 [131]=19)"
-    literal_transitions[22]="([31]=31 [1]=22 [100]=31 [105]=21 [56]=22)"
-    literal_transitions[23]="([69]=23 [12]=24 [73]=23)"
-    literal_transitions[25]="([12]=51 [69]=25 [73]=25)"
-    literal_transitions[26]="([12]=27 [114]=10 [30]=7 [67]=10 [38]=8 [63]=9 [95]=10 [96]=10 [124]=28)"
-    literal_transitions[29]="([12]=27 [70]=30)"
-    literal_transitions[31]="([31]=31 [1]=22 [117]=22 [100]=31 [105]=21 [56]=22)"
-    literal_transitions[32]="([71]=33 [85]=33 [118]=33)"
-    literal_transitions[33]="([12]=86 [38]=141 [63]=32)"
-    literal_transitions[34]="([10]=19 [21]=19 [60]=19 [84]=19 [101]=19 [47]=19 [78]=19 [45]=19 [130]=19 [131]=19)"
-    literal_transitions[35]="([2]=35 [107]=35 [93]=35 [109]=35 [128]=35 [29]=35)"
-    literal_transitions[37]="([69]=30)"
-    literal_transitions[39]="([69]=39 [12]=41 [73]=39)"
-    literal_transitions[40]="([69]=25 [12]=51 [73]=25)"
-    literal_transitions[42]="([95]=30 [96]=30 [114]=30 [67]=30)"
-    literal_transitions[44]="([12]=43 [41]=44)"
-    literal_transitions[45]="([31]=45 [1]=46 [117]=46 [100]=45 [105]=47 [56]=46 [75]=48)"
-    literal_transitions[46]="([31]=45 [1]=46 [100]=45 [105]=47 [56]=46 [75]=48)"
-    literal_transitions[48]="([11]=54 [122]=54 [88]=54)"
-    literal_transitions[50]="([12]=49 [82]=50 [73]=50)"
-    literal_transitions[52]="([62]=3)"
-    literal_transitions[53]="([62]=123)"
-    literal_transitions[54]="([11]=54 [1]=22 [122]=54 [100]=31 [105]=21 [31]=31 [56]=22 [88]=54)"
-    literal_transitions[55]="([82]=55 [73]=55)"
-    literal_transitions[56]="([11]=57 [122]=57 [88]=57)"
-    literal_transitions[57]="([11]=57 [1]=98 [76]=99 [122]=57 [59]=67 [105]=100 [75]=56 [48]=101 [56]=98 [88]=57)"
-    literal_transitions[58]="([71]=59 [85]=59 [118]=59)"
-    literal_transitions[59]="([38]=74 [63]=58 [95]=33 [96]=33 [12]=96 [114]=33 [67]=33)"
-    literal_transitions[60]="([69]=61 [12]=62 [36]=63 [53]=63)"
-    literal_transitions[61]="([69]=61 [12]=89 [36]=63 [53]=63)"
-    literal_transitions[63]="([12]=69 [69]=63)"
-    literal_transitions[64]="([95]=65 [96]=65 [123]=65 [114]=65 [22]=65 [67]=65)"
-    literal_transitions[65]="([82]=30)"
-    literal_transitions[66]="([102]=66 [108]=66)"
-    literal_transitions[67]="([88]=68 [65]=68)"
-    literal_transitions[68]="([76]=99 [1]=98 [65]=68 [59]=67 [105]=100 [48]=101 [56]=98 [88]=68 [75]=56)"
-    literal_transitions[71]="([123]=72 [59]=112 [22]=72 [114]=72 [67]=72 [95]=72 [96]=72 [82]=111)"
-    literal_transitions[72]="([59]=73 [82]=72)"
-    literal_transitions[74]="([9]=59 [43]=59)"
-    literal_transitions[75]="([91]=30)"
-    literal_transitions[76]="([1]=76 [105]=77 [56]=76 [49]=78 [46]=78)"
-    literal_transitions[78]="([117]=76 [1]=76 [105]=77 [56]=76 [49]=78 [46]=78)"
-    literal_transitions[79]="([41]=30)"
-    literal_transitions[80]="([67]=30 [39]=28 [6]=30 [77]=30 [114]=30 [89]=30)"
-    literal_transitions[82]="([69]=61 [12]=89 [36]=63 [53]=63)"
-    literal_transitions[83]="([87]=14 [69]=84 [12]=85 [36]=17 [53]=12)"
-    literal_transitions[84]="([87]=84 [69]=84 [12]=93 [53]=12)"
-    literal_transitions[87]="([95]=30 [96]=30 [12]=88 [114]=30 [67]=30)"
-    literal_transitions[90]="([1]=90 [105]=91 [56]=90 [34]=92)"
-    literal_transitions[92]="([117]=90 [1]=90 [105]=91 [56]=90 [34]=92)"
-    literal_transitions[94]="([84]=95 [131]=95 [51]=95)"
-    literal_transitions[95]="([12]=27)"
-    literal_transitions[97]="([129]=97 [56]=97)"
-    literal_transitions[98]="([76]=99 [1]=98 [48]=101 [59]=67 [56]=98 [75]=56 [105]=100)"
-    literal_transitions[103]="([90]=30 [44]=30 [80]=104 [56]=104 [99]=105 [98]=30)"
-    literal_transitions[104]="([56]=104 [99]=105 [80]=104)"
-    literal_transitions[107]="([76]=99 [1]=98 [59]=67 [105]=100 [46]=108 [94]=108 [48]=101 [56]=98 [75]=56)"
-    literal_transitions[108]="([105]=28 [1]=30 [56]=30)"
-    literal_transitions[109]="([123]=72 [59]=70 [22]=72 [114]=72 [67]=72 [95]=72 [96]=72 [82]=111)"
-    literal_transitions[110]="([59]=2)"
-    literal_transitions[111]="([123]=72 [114]=72 [59]=112 [22]=72 [67]=72 [95]=72 [96]=72 [82]=111)"
-    literal_transitions[113]="([51]=95 [12]=102 [84]=95 [131]=95)"
-    literal_transitions[116]="([114]=5 [12]=115 [103]=5 [61]=116 [67]=5 [95]=5 [96]=5 [82]=116 [111]=5)"
-    literal_transitions[117]="([79]=37 [42]=37 [13]=37 [23]=37)"
-    literal_transitions[118]="([76]=99 [1]=107 [59]=67 [105]=106 [46]=108 [94]=108 [48]=101 [56]=107 [75]=56)"
-    literal_transitions[119]="([69]=117 [42]=37 [13]=37 [23]=37 [79]=37)"
-    literal_transitions[120]="([69]=36)"
-    literal_transitions[122]="([17]=114 [4]=114 [7]=114 [104]=114)"
-    literal_transitions[124]="([48]=38)"
-    literal_transitions[125]="([17]=114 [4]=114 [7]=114 [12]=121 [104]=114)"
-    literal_transitions[126]="([54]=145 [69]=145 [123]=65 [22]=65 [82]=143)"
-    literal_transitions[127]="([123]=50 [12]=140 [22]=50 [114]=50 [67]=50 [95]=50 [96]=50 [69]=39 [82]=133 [73]=127)"
-    literal_transitions[128]="([1]=144 [100]=45 [105]=146 [46]=108 [31]=45 [94]=108 [56]=144 [75]=48)"
-    literal_transitions[129]="([73]=129 [69]=23 [123]=55 [12]=24 [82]=139 [22]=55)"
-    literal_transitions[130]="([69]=142 [36]=37 [8]=30 [53]=37)"
-    literal_transitions[131]="([2]=35 [94]=30 [93]=35 [107]=35 [109]=35 [29]=35 [128]=35)"
-    literal_transitions[132]="([123]=65 [114]=65 [22]=65 [67]=65 [95]=65 [96]=65 [82]=64)"
-    literal_transitions[133]="([123]=50 [12]=134 [22]=50 [114]=50 [67]=50 [95]=50 [96]=50 [82]=133 [73]=133)"
-    literal_transitions[135]="([56]=135 [80]=135)"
-    literal_transitions[136]="([54]=136 [69]=136)"
-    literal_transitions[137]="([9]=10 [43]=10)"
-    literal_transitions[138]="([118]=10 [27]=10 [71]=10 [81]=10)"
-    literal_transitions[139]="([123]=55 [22]=55 [82]=139 [73]=139)"
-    literal_transitions[141]="([9]=33 [43]=33)"
-    literal_transitions[142]="([36]=37 [53]=37)"
-    literal_transitions[143]="([22]=65 [123]=65)"
-    literal_transitions[144]="([1]=46 [100]=45 [105]=47 [46]=108 [31]=45 [94]=108 [56]=46 [75]=48)"
-    literal_transitions[145]="([54]=145 [69]=145)"
+    literal_transitions[0]="([0]=118 [3]=30 [58]=94 [35]=125 [59]=69 [95]=4 [37]=110 [66]=126 [5]=66 [40]=30 [67]=127 [100]=35 [69]=18 [109]=128 [14]=90 [43]=129 [71]=78 [75]=130 [15]=1 [113]=98 [16]=131 [20]=81 [77]=132 [19]=30 [115]=24 [116]=133 [18]=120 [24]=58 [25]=30 [118]=85 [26]=134 [119]=29 [122]=106 [123]=75 [124]=9 [28]=135 [86]=102 [51]=1 [89]=71 [53]=66 [128]=30 [32]=84 [56]=30 [129]=136 [33]=30 [130]=137)"
+    literal_transitions[1]="([60]=2)"
+    literal_transitions[4]="([12]=3 [72]=4)"
+    literal_transitions[5]="([12]=6 [72]=5 [76]=5)"
+    literal_transitions[8]="([31]=57 [1]=8 [103]=57 [108]=7 [57]=8)"
+    literal_transitions[9]="([79]=10 [1]=11 [60]=12 [108]=13 [46]=14 [97]=14 [48]=15 [49]=16 [78]=17 [57]=11)"
+    literal_transitions[11]="([79]=10 [1]=16 [60]=12 [108]=49 [46]=14 [97]=14 [48]=15 [49]=16 [78]=17 [57]=16)"
+    literal_transitions[12]="([91]=76 [68]=76)"
+    literal_transitions[14]="([108]=31 [1]=30 [57]=30)"
+    literal_transitions[16]="([79]=10 [1]=16 [60]=12 [108]=49 [48]=15 [49]=16 [57]=16 [78]=17)"
+    literal_transitions[17]="([11]=48 [125]=48 [91]=48)"
+    literal_transitions[18]="([12]=19 [41]=18)"
+    literal_transitions[20]="([38]=21 [65]=22 [98]=23 [99]=23 [117]=23 [30]=20 [70]=23)"
+    literal_transitions[21]="([9]=20 [43]=20)"
+    literal_transitions[22]="([121]=20 [27]=20 [74]=20 [84]=20)"
+    literal_transitions[23]="([38]=96 [65]=116 [30]=23)"
+    literal_transitions[24]="([38]=25 [65]=26 [98]=27 [99]=27 [12]=28 [117]=27 [70]=27)"
+    literal_transitions[25]="([9]=24 [43]=24)"
+    literal_transitions[26]="([74]=24 [88]=24 [121]=24)"
+    literal_transitions[27]="([12]=63 [38]=143 [65]=104)"
+    literal_transitions[29]="([70]=30 [39]=31 [6]=30 [80]=30 [117]=30 [92]=30)"
+    literal_transitions[33]="([12]=32 [85]=33 [76]=33)"
+    literal_transitions[35]="([117]=97 [12]=34 [106]=97 [62]=35 [70]=97 [98]=97 [99]=97 [85]=35 [114]=97)"
+    literal_transitions[36]="([55]=36 [72]=36)"
+    literal_transitions[37]="([57]=37 [83]=37)"
+    literal_transitions[39]="([1]=40 [103]=41 [108]=42 [46]=14 [31]=41 [97]=14 [57]=40 [78]=43)"
+    literal_transitions[40]="([31]=41 [1]=40 [103]=41 [108]=42 [57]=40 [78]=43)"
+    literal_transitions[41]="([31]=41 [1]=40 [120]=40 [103]=41 [108]=42 [57]=40 [78]=43)"
+    literal_transitions[43]="([11]=114 [125]=114 [91]=114)"
+    literal_transitions[45]="([12]=44 [90]=45 [72]=45)"
+    literal_transitions[46]="([90]=46 [72]=46 [12]=47 [54]=45)"
+    literal_transitions[48]="([11]=48 [1]=16 [79]=10 [125]=48 [60]=12 [108]=49 [57]=16 [48]=15 [49]=16 [78]=17 [91]=48)"
+    literal_transitions[51]="([87]=75 [134]=75 [52]=75)"
+    literal_transitions[52]="([60]=53 [85]=52)"
+    literal_transitions[56]="([72]=30)"
+    literal_transitions[57]="([31]=57 [1]=8 [120]=8 [103]=57 [108]=7 [57]=8)"
+    literal_transitions[58]="([63]=60)"
+    literal_transitions[59]="([63]=131)"
+    literal_transitions[62]="([126]=33 [12]=61 [22]=33 [117]=33 [70]=33 [98]=33 [99]=33 [85]=62 [76]=62)"
+    literal_transitions[64]="([22]=65 [126]=65)"
+    literal_transitions[65]="([85]=30)"
+    literal_transitions[66]="([72]=67 [12]=68 [36]=4 [54]=4)"
+    literal_transitions[67]="([72]=67 [12]=105 [36]=4 [54]=4)"
+    literal_transitions[69]="([105]=69 [111]=69)"
+    literal_transitions[70]="([82]=56 [42]=56 [13]=56 [23]=56)"
+    literal_transitions[71]="([93]=30 [44]=30 [83]=72 [57]=72 [102]=73 [101]=30)"
+    literal_transitions[72]="([57]=72 [102]=73 [83]=72)"
+    literal_transitions[74]="([55]=74 [72]=74)"
+    literal_transitions[75]="([12]=55)"
+    literal_transitions[76]="([79]=10 [1]=16 [57]=16 [68]=76 [60]=12 [108]=49 [48]=15 [49]=16 [78]=17 [91]=76)"
+    literal_transitions[77]="([36]=56 [54]=56)"
+    literal_transitions[78]="([10]=79 [104]=79 [12]=80 [21]=79 [61]=79 [87]=79 [47]=79 [81]=79 [45]=79 [133]=79 [134]=79)"
+    literal_transitions[79]="([10]=79 [21]=79 [61]=79 [87]=79 [104]=79 [47]=79 [81]=79 [45]=79 [133]=79 [134]=79)"
+    literal_transitions[81]="([1]=81 [108]=82 [57]=81 [50]=83 [46]=83)"
+    literal_transitions[83]="([120]=81 [1]=81 [108]=82 [57]=81 [50]=83 [46]=83)"
+    literal_transitions[84]="([41]=30)"
+    literal_transitions[85]="([1]=39 [103]=41 [108]=38 [46]=14 [31]=41 [97]=14 [57]=39 [78]=43)"
+    literal_transitions[87]="([90]=87 [72]=46 [12]=86 [54]=45)"
+    literal_transitions[89]="([17]=107 [4]=107 [7]=107 [107]=107)"
+    literal_transitions[90]="([1]=90 [108]=91 [57]=90 [34]=92)"
+    literal_transitions[92]="([120]=90 [1]=90 [108]=91 [57]=90 [34]=92)"
+    literal_transitions[94]="([98]=30 [99]=30 [12]=95 [117]=30 [70]=30)"
+    literal_transitions[96]="([9]=23 [43]=23)"
+    literal_transitions[97]="([12]=139 [62]=97 [85]=97)"
+    literal_transitions[98]="([126]=33 [12]=100 [22]=33 [117]=33 [70]=33 [98]=33 [99]=33 [72]=101 [85]=62 [76]=98)"
+    literal_transitions[99]="([72]=5 [12]=6 [76]=5)"
+    literal_transitions[101]="([72]=101 [12]=119 [76]=101)"
+    literal_transitions[102]="([2]=103 [96]=103 [64]=103 [97]=30 [110]=103 [112]=103 [131]=103 [29]=103)"
+    literal_transitions[103]="([2]=103 [110]=103 [96]=103 [112]=103 [131]=103 [29]=103 [64]=103)"
+    literal_transitions[104]="([74]=27 [88]=27 [121]=27)"
+    literal_transitions[106]="([12]=55 [73]=30)"
+    literal_transitions[109]="([126]=52 [60]=122 [22]=52 [117]=52 [70]=52 [98]=52 [99]=52 [85]=112)"
+    literal_transitions[110]="([126]=52 [60]=108 [22]=52 [117]=52 [70]=52 [98]=52 [99]=52 [85]=112)"
+    literal_transitions[111]="([60]=2)"
+    literal_transitions[112]="([126]=52 [117]=52 [60]=122 [22]=52 [70]=52 [98]=52 [99]=52 [85]=112)"
+    literal_transitions[113]="([98]=65 [99]=65 [126]=65 [117]=65 [22]=65 [70]=65)"
+    literal_transitions[114]="([11]=114 [1]=8 [125]=114 [103]=57 [108]=7 [31]=57 [57]=8 [91]=114)"
+    literal_transitions[115]="([72]=67 [12]=105 [36]=4 [54]=4)"
+    literal_transitions[116]="([121]=23 [27]=23 [74]=23 [84]=23)"
+    literal_transitions[117]="([10]=79 [21]=79 [61]=79 [87]=79 [104]=79 [47]=79 [81]=79 [45]=79 [133]=79 [134]=79)"
+    literal_transitions[118]="([72]=70 [42]=56 [13]=56 [23]=56 [82]=56)"
+    literal_transitions[120]="([72]=121)"
+    literal_transitions[123]="([72]=123 [12]=124 [76]=123)"
+    literal_transitions[125]="([48]=54)"
+    literal_transitions[126]="([36]=30 [8]=30 [54]=30)"
+    literal_transitions[127]="([17]=107 [4]=107 [7]=107 [12]=88 [107]=107)"
+    literal_transitions[128]="([132]=128 [57]=128)"
+    literal_transitions[129]="([55]=74 [72]=74 [126]=65 [22]=65 [85]=64)"
+    literal_transitions[130]="([94]=30)"
+    literal_transitions[132]="([52]=75 [12]=50 [87]=75 [134]=75)"
+    literal_transitions[133]="([12]=55 [117]=23 [30]=20 [70]=23 [38]=21 [65]=22 [98]=23 [99]=23 [127]=31)"
+    literal_transitions[134]="([76]=134 [72]=123 [126]=145 [12]=124 [85]=147 [22]=145)"
+    literal_transitions[135]="([72]=77 [36]=56 [8]=30 [54]=56)"
+    literal_transitions[136]="([90]=87 [72]=140 [12]=141 [36]=142 [54]=45)"
+    literal_transitions[137]="([126]=65 [117]=65 [22]=65 [70]=65 [98]=65 [99]=65 [85]=113)"
+    literal_transitions[138]="([98]=30 [99]=30 [117]=30 [70]=30)"
+    literal_transitions[140]="([90]=46 [72]=46 [12]=47 [36]=142 [54]=45)"
+    literal_transitions[142]="([12]=55 [72]=30)"
+    literal_transitions[143]="([9]=27 [43]=27)"
+    literal_transitions[145]="([85]=145 [76]=145)"
+    literal_transitions[146]="([90]=87 [72]=46 [12]=86 [36]=142 [54]=45)"
+    literal_transitions[147]="([126]=145 [22]=145 [85]=147 [76]=147)"
 
     declare -A match_anything_transitions
-    match_anything_transitions=([6]=5 [23]=25 [39]=40 [47]=46 [36]=37 [127]=40 [145]=136 [121]=122 [126]=136 [43]=44 [132]=81 [105]=135 [85]=14 [4]=30 [20]=34 [28]=30 [81]=81 [24]=23 [67]=68 [100]=98 [62]=82 [93]=84 [110]=110 [68]=68 [27]=30 [102]=94 [88]=42 [69]=63 [49]=50 [54]=54 [52]=53 [38]=30 [57]=57 [2]=30 [123]=30 [115]=116 [134]=133 [96]=59 [41]=39 [3]=4 [21]=22 [40]=40 [101]=98 [71]=110 [91]=90 [48]=54 [51]=25 [70]=71 [129]=25 [99]=98 [106]=107 [112]=111 [120]=37 [73]=72 [89]=61 [77]=76 [86]=33 [56]=57 [146]=144 [109]=110 [11]=12 [16]=83 [140]=127)
+    match_anything_transitions=([53]=52 [6]=5 [111]=111 [47]=46 [124]=123 [121]=56 [43]=114 [95]=138 [98]=99 [122]=112 [10]=16 [105]=67 [82]=81 [28]=24 [44]=45 [141]=146 [42]=40 [13]=11 [19]=18 [100]=98 [55]=30 [93]=93 [32]=33 [110]=111 [68]=115 [139]=97 [131]=30 [88]=89 [15]=16 [144]=30 [63]=27 [49]=16 [54]=30 [108]=109 [38]=39 [2]=30 [123]=5 [137]=93 [60]=144 [50]=51 [76]=76 [134]=5 [58]=59 [3]=4 [91]=90 [101]=99 [48]=48 [129]=36 [119]=101 [99]=99 [17]=48 [61]=62 [80]=117 [31]=30 [120]=56 [74]=36 [73]=37 [7]=8 [34]=35 [86]=87 [12]=76 [109]=111 [114]=114)
     declare -A subword_transitions
-    subword_transitions[114]="([0]=95)"
+    subword_transitions[107]="([0]=75)"
 
     local state=0
     local word_index=1
@@ -329,7 +330,7 @@ _aerospork () {
         done
     fi
     declare -A commands
-    commands=([6]=62 [69]=62 [49]=62 [54]=57 [23]=53 [39]=59 [52]=30 [38]=42 [47]=59 [57]=57 [2]=53 [123]=39 [36]=53 [127]=59 [145]=53 [121]=62 [126]=53 [115]=62 [134]=62 [43]=62 [96]=62 [41]=62 [3]=39 [21]=59 [40]=59 [101]=42 [71]=59 [132]=59 [91]=59 [48]=57 [51]=62 [70]=53 [105]=11 [85]=62 [129]=53 [4]=30 [99]=49 [20]=62 [28]=59 [106]=59 [81]=59 [112]=53 [24]=62 [120]=53 [73]=53 [89]=62 [77]=59 [67]=53 [100]=59 [86]=62 [56]=57 [62]=62 [93]=62 [146]=59 [109]=59 [110]=59 [11]=62 [68]=53 [27]=62 [16]=62 [102]=62 [140]=62 [88]=62)
+    commands=([6]=59 [53]=60 [15]=32 [144]=42 [63]=59 [111]=61 [49]=61 [54]=32 [108]=60 [38]=61 [47]=59 [2]=60 [123]=60 [137]=61 [60]=38 [50]=59 [76]=60 [124]=59 [121]=60 [134]=60 [43]=62 [95]=59 [98]=61 [58]=42 [122]=60 [3]=59 [101]=61 [91]=61 [10]=10 [48]=62 [105]=59 [82]=61 [129]=60 [119]=59 [99]=61 [17]=62 [61]=59 [28]=59 [80]=59 [44]=59 [31]=61 [141]=59 [42]=61 [120]=60 [13]=61 [74]=60 [73]=56 [7]=61 [34]=59 [19]=59 [100]=59 [86]=59 [55]=59 [93]=61 [12]=60 [109]=61 [32]=59 [110]=61 [68]=59 [139]=59 [131]=38 [88]=59 [114]=62)
     if [[ -v "commands[$state]" ]]; then
         local command_id=${commands[$state]}
         local completions=()

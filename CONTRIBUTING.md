@@ -59,6 +59,16 @@ out of date. Your uncommitted work and untracked files do not fail it.
 The project has no CI service, so this run is the check. It needs `shellcheck`
 (`brew install shellcheck`).
 
+To run it before every push, turn on the hook in `script/git-hooks/` once, in your clone:
+
+```bash
+git config core.hooksPath script/git-hooks
+```
+
+The `pre-push` hook runs `./run-tests.sh` and stops the push when it fails. It passes
+`AEROSPORK_SWIFT` and `DEVELOPER_DIR` through, and checks your working tree, so commit or stash
+first. `git push --no-verify` skips it once.
+
 ## Open a pull request
 
 1. Create a branch from `main`. Keep one topic in each pull request.

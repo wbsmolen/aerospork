@@ -61,56 +61,111 @@ NOTE: The swipe apps written for AeroSpace connect to the AeroSpace socket, not 
 so they do not work with AeroSpork.
 
 [#show-aerospork-workspaces-in-sketchybar]
-== Show AeroSpork workspaces in Sketchybar
+== Show AeroSpork workspaces in SketchyBar
 
-link:https://github.com/FelixKratz/SketchyBar[Sketchybar] can show the AeroSpork workspaces.
-Use these snippets as a starting point.
+link:https://github.com/FelixKratz/SketchyBar[SketchyBar] can show the AeroSpork workspaces, which
+one has the focus, which ones are empty, and the binding mode. This recipe reads
+xref:commands.adoc#subscribe[`aerospork subscribe`]: one process reads the events for as long as the
+bar runs. AeroSpork starts no process for an event, SketchyBar runs no script for each item, and
+nothing polls. Each event is one `sketchybar` call that sets every item. The
+xref:guide.adoc#status-bar[status bar how-to] explains the events.
 
-.~/.aerospork.toml
-[source,toml]
-----
-# Run Sketchybar together with AeroSpork
-# Sketchybar detects a copy that already runs,
-# so a restart of AeroSpork does not start a second one
-after-startup-command = ['exec-and-forget sketchybar']
-
-# Notify Sketchybar about workspace change
-on-focused-workspace-changed = ['exec-and-forget sketchybar --trigger aerospork_workspace_change FOCUSED_WORKSPACE=$AEROSPORK_FOCUSED_WORKSPACE']
-----
+The feed needs `jq` (`brew install jq`). If SketchyBar does not find `aerospork` or `jq`, write their
+full paths, such as `/opt/homebrew/bin/aerospork`.
 
 .~/.config/sketchybar/sketchybarrc
 [source,bash]
 ----
-sketchybar --add event aerospork_workspace_change
-
 for sid in $(aerospork list-workspaces --all); do
     sketchybar --add item space.$sid left \
-        --subscribe space.$sid aerospork_workspace_change \
         --set space.$sid \
         background.color=0x44ffffff \
         background.corner_radius=5 \
         background.height=20 \
         background.drawing=off \
         label="$sid" \
-        click_script="aerospork workspace $sid" \
-        script="$CONFIG_DIR/plugins/aerospork.sh $sid"
+        click_script="aerospork workspace $sid"
 done
+sketchybar --add item mode left --set mode drawing=off
+
+# One feed for the whole bar. A reload of this file replaces the feed that the last load started.
+pkill -f sketchybar/plugins/aerospork-feed.sh
+"$CONFIG_DIR/plugins/aerospork-feed.sh" &
 ----
 
-.~/.config/sketchybar/plugins/aerospork.sh
+.~/.config/sketchybar/plugins/aerospork-feed.sh
 [source,bash]
 ----
 #!/usr/bin/env bash
+# Make the script executable: chmod +x ~/.config/sketchybar/plugins/aerospork-feed.sh
+#
+# The first line of the stream is a snapshot of the whole state. jq keeps that state, applies each
+# event to it, and prints the arguments of one sketchybar call that redraws every item.
 
-# make the script executable with:
-# chmod +x ~/.config/sketchybar/plugins/aerospork.sh
-
-if [ "$1" = "$FOCUSED_WORKSPACE" ]; then
-    sketchybar --set $NAME background.drawing=on
-else
-    sketchybar --set $NAME background.drawing=off
-fi
+while true; do
+    aerospork subscribe focused-workspace-changed workspace-windows-changed mode-changed |
+    jq -n --unbuffered -r '
+        foreach inputs as $e ({};
+            if $e.version != 1 then .
+            elif $e.event == "snapshot" then
+                {focused: $e["focused-workspace"], mode: $e.mode,
+                 windows: ($e.workspaces | map({key: .workspace, value: (.windows | length)}) | from_entries)}
+            elif $e.event == "focused-workspace-changed" then .focused = $e.workspace
+            elif $e.event == "workspace-windows-changed" and (.windows | has($e.workspace)) then
+                .windows[$e.workspace] = ($e.windows | length)
+            elif $e.event == "mode-changed" then .mode = $e.mode
+            else . end;
+            . as $s
+            | [($s.windows | to_entries[]
+                | "--set", "space.\(.key)",
+                  "background.drawing=\(if .key == $s.focused then "on" else "off" end)",
+                  "label.color=\(if .value > 0 or .key == $s.focused then "0xffffffff" else "0x66ffffff" end)"),
+               "--set", "mode", "label=\($s.mode // "")",
+               "drawing=\(if ($s.mode // "main") == "main" then "off" else "on" end)"]
+            | @sh)' |
+    while read -r args; do
+        eval "sketchybar $args"
+    done
+    # The stream ended: AeroSpork quit or restarted, or `aerospork enable off` turned it off.
+    # Subscribe again, which starts with a new snapshot.
+    sleep 2
+done
 ----
+
+The focused workspace gets a background, and an empty workspace a dimmer label. The `mode` item
+shows the binding mode while it is not `main`. A workspace that did not exist when the bar loaded,
+such as one that only a binding names, has no item, so the feed skips it.
+
+To start SketchyBar together with AeroSpork, add this to your config. SketchyBar detects a copy that
+already runs, so a restart of AeroSpork does not start a second one:
+
+.~/.aerospork.toml
+[source,toml]
+----
+after-startup-command = ['exec-and-forget sketchybar']
+----
+
+[#sketchybar-layout-item]
+=== Show the layout of the focused window
+
+`window-layout-changed` fires when a window is tiled or floated, made sticky or not, or its container
+changes layout or orientation. Together with `focus-changed`, it tells an item when to ask for the
+layout of the focused window again. This feed runs one `aerospork list-windows` for each of those
+events, and nothing in between. Add it to `aerospork-feed.sh`, above the first `while true` loop,
+and add an item named `layout` in `sketchybarrc`:
+
+[source,bash]
+----
+while true; do
+    aerospork subscribe focus-changed window-layout-changed | while read -r _; do
+        sketchybar --set layout label="$(aerospork list-windows --focused --format '%{window-layout}' 2>/dev/null)"
+    done
+    sleep 2
+done &
+----
+
+`%{window-layout}` prints `tiles`, `accordion` or `floating`. With no focused window, the label is
+empty.
 
 [#open-a-new-window-with-applescript]
 == Open a new window with AppleScript

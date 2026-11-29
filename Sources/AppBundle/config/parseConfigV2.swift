@@ -55,19 +55,41 @@ private let i3DefaultBindings: [(String, String)] = [
 ///
 /// Shared with the migration collapser, which recognises exactly this set and folds it back into
 /// `mod` + `workspaces`. One list, so the two directions cannot drift apart.
-func generatedBindingsV2(mod: String, workspaces: [String]) -> [(notation: String, command: String)] {
+func generatedBindingsV2(mod: String, workspaces: [DeclaredWorkspace]) -> [(notation: String, command: String)] {
     var result: [(notation: String, command: String)] = i3DefaultBindings.map { ("\(mod)-\($0.0)", $0.1) }
-    for name in workspaces {
-        guard let key = workspaceKeyNotation(name) else { continue }
-        result.append(("\(mod)-\(key)", "workspace \(name)"))
-        result.append(("\(mod)-shift-\(key)", "move-node-to-workspace \(name)"))
+    for workspace in workspaces {
+        guard let key = workspace.key else { continue }
+        result.append(("\(mod)-\(key)", "workspace \(workspace.name)"))
+        result.append(("\(mod)-shift-\(key)", "move-node-to-workspace \(workspace.name)"))
     }
     return result
 }
 
+/// One entry of `workspaces`: a name, and the key `mod` reaches it by.
+struct DeclaredWorkspace: Equatable {
+    let name: String
+    /// Spelled `{ name = 'docs', key = 'o' }`. Without one, the key is the name's first character.
+    var explicitKey: String? = nil
+
+    var key: String? { explicitKey ?? workspaceKeyNotation(name) }
+}
+
+/// Each key `generatedBindingsV2` makes more than once, with every command that wants it, in order.
+/// Two workspaces whose names start with one character want one key, and so does a workspace whose
+/// initial is `h`, `j`, `k` or `l`. The parser refuses such a config, and the Keys pane names the clash.
+func generatedKeyClashes(mod: String, workspaces: [DeclaredWorkspace]) -> [(notation: String, commands: [String])] {
+    var commands: [String: [String]] = [:]
+    var order: [String] = []
+    for (notation, command) in generatedBindingsV2(mod: mod, workspaces: workspaces) {
+        if commands[notation] == nil { order.append(notation) }
+        commands[notation, default: []].append(command)
+    }
+    return order.compactMap { notation in commands[notation].flatMap { $0.count > 1 ? (notation, $0) : nil } }
+}
+
 /// The key a workspace is reached by: its first character, lower-cased. `1` -> `1`, `A` -> `a`,
 /// `dev` -> `d`. A whole word has no key of its own, and its initial is the one a user reaches for;
-/// anything else needs an explicit `[keys]` entry.
+/// any other key is spelled `{ name = 'docs', key = 'o' }`.
 func workspaceKeyNotation(_ name: String) -> String? {
     name.first.map { String($0).lowercased() }
 }
@@ -83,8 +105,8 @@ func workspaceKeyNotation(_ name: String) -> String? {
     // Parsed here, once, whether or not there is a `mod`. It used to be read only inside
     // `generatedModeV2`, behind its `mod` guard -- so a config without `mod`, which is every config
     // migrated from upstream, listed nine workspaces and got none of them, without a word (#40).
-    let workspaceNames = rawTable["workspaces"].map { parseWorkspaceNames($0, .rootKey("workspaces"), &errors) } ?? []
-    config.persistentWorkspaces.formUnion(workspaceNames)
+    let workspaceNames = rawTable["workspaces"].map { parseDeclaredWorkspaces($0, .rootKey("workspaces"), &errors) } ?? []
+    config.persistentWorkspaces.formUnion(workspaceNames.map(\.name))
 
     if let generated = generatedModeV2(rawTable, workspaceNames, mapping, &errors) {
         modes[mainModeId] = generated
@@ -133,7 +155,7 @@ func workspaceKeyNotation(_ name: String) -> String? {
 /// migration dishonest: a v1 config whose bindings do NOT match the generated set is migrated to a
 /// bare `[keys]` block, and if `mod` defaulted to something, that file would silently grow thirteen
 /// bindings the user never had.
-@MainActor private func generatedModeV2(_ rawTable: TOMLTable, _ workspaces: [String], _ mapping: [String: Key], _ errors: inout [TomlParseError]) -> Mode? {
+@MainActor private func generatedModeV2(_ rawTable: TOMLTable, _ workspaces: [DeclaredWorkspace], _ mapping: [String: Key], _ errors: inout [TomlParseError]) -> Mode? {
     let backtrace: TomlBacktrace = .rootKey("mod")
     guard let rawMod = rawTable["mod"] else { return nil }
     guard let mod = parseString(rawMod, backtrace).getOrNil(appendErrorTo: &errors) else { return nil }
@@ -142,13 +164,15 @@ func workspaceKeyNotation(_ name: String) -> String? {
         errors.append(.semantic(backtrace, modifierError(unknown.joined(separator: "-"))))
         return nil
     }
+    // Reported rather than one silently replacing the other: a workspace with no shortcut is the
+    // worst outcome. Once per workspace key: its `shift` twin clashes too, and says nothing new.
+    for clash in generatedKeyClashes(mod: mod, workspaces: workspaces) {
+        guard let name = clash.commands.last(where: { $0.hasPrefix("workspace ") })?.dropFirst("workspace ".count) else { continue }
+        let wanted = clash.commands.map { "'\($0)'" }.joined(separator: " and ")
+        errors.append(.semantic(backtrace, "'\(clash.notation)' is generated twice, for \(wanted). Rename the workspace, or give it a key of its own: { name = '\(name)', key = '<key>' }"))
+    }
     let generated = TOMLTable()
     for (notation, command) in generatedBindingsV2(mod: mod, workspaces: workspaces) {
-        // Reported rather than one silently replacing the other: two workspaces whose names start with
-        // the same letter generate the same key, and a workspace with no shortcut is the worst outcome.
-        if generated[notation] != nil {
-            errors.append(.semantic(backtrace, "'\(notation)' is generated twice. Two workspaces starting with the same character can't share a key -- rename one, or bind it in [keys]"))
-        }
         generated[notation] = command
     }
     return Mode(bindings: parseBindings(generated, backtrace, &errors, mapping))
@@ -196,6 +220,35 @@ private func merging(_ mode: Mode?, _ bindings: [String: HotkeyBinding]) -> Mode
         callback["run"] = table[appId]
         return parseWindowDetectedCallback(callback, backtrace + .key(appId), &errors)
     }
+}
+
+/// `workspaces`: what `parseWorkspaceNames` reads, and `{ name = 'docs', key = 'o' }` for a workspace
+/// reached by a key other than its initial. A range has no such entry: one key can't reach nine.
+func parseDeclaredWorkspaces(_ raw: TOMLValueConvertible, _ backtrace: TomlBacktrace, _ errors: inout [TomlParseError]) -> [DeclaredWorkspace] {
+    if let array = raw.array {
+        return array.enumerated().flatMap { index, item in parseDeclaredWorkspaces(item, backtrace + .index(index), &errors) }
+    }
+    guard let table = raw.table else { return parseWorkspaceNames(raw, backtrace, &errors).map { DeclaredWorkspace(name: $0) } }
+    for key in table.keys.sorted() where key != "name" && key != "key" {
+        errors.append(.semantic(backtrace + .key(key), "Unknown key. A workspace entry has a name and a key"))
+    }
+    guard let name = table["name"]?.string, let key = table["key"]?.string else {
+        errors.append(.semantic(backtrace, "A workspace entry needs a name and a key, both strings: { name = 'docs', key = 'o' }"))
+        return []
+    }
+    if case .failure(let message) = WorkspaceName.parse(name) {
+        errors.append(.semantic(backtrace + .key("name"), message))
+        return []
+    }
+    if expandWorkspaceRange(name) != nil {
+        errors.append(.semantic(backtrace + .key("name"), "'\(name)' is a range, and one key can't reach every workspace in it. List the range on its own"))
+        return []
+    }
+    if key.isEmpty || key.contains("-") {
+        errors.append(.semantic(backtrace + .key("key"), "'\(key)' is not one key. Name a key such as 'o' or 'f1', and mod adds the modifiers"))
+        return []
+    }
+    return [DeclaredWorkspace(name: name, explicitKey: key)]
 }
 
 /// `workspaces = "1-9"`, `["dev", "web"]`, or both: `["1-9", "dev"]`.

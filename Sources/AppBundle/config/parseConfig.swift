@@ -204,6 +204,7 @@ private let configParser: [String: any ParserProtocol<Config>] = [
     "workspace-to-monitor-force-assignment": Parser(\.workspaceToMonitorForceAssignment, parseWorkspaceToMonitorAssignment),
     "on-window-detected": Parser(\.onWindowDetected, parseOnWindowDetectedArray),
     "auto-move-workspaces-on-monitor-connect": Parser(\.autoMoveWorkspacesOnMonitorConnect, parseBool),
+    "open-empty-workspaces-on-focused-monitor": Parser(\.openEmptyWorkspacesOnFocusedMonitor, parseBool),
     "show-menu-bar-icon": Parser(\.showMenuBarIcon, parseBool),
     "show-dock-icon": Parser(\.showDockIcon, parseBool),
 
@@ -232,7 +233,7 @@ private let configParser: [String: any ParserProtocol<Config>] = [
         "non-empty-workspaces-root-containers-layout-on-startup is deprecated and does nothing. " +
             "There is no startup-specific layout: every workspace root container uses default-root-container-layout.")),
     "indent-for-nested-containers-with-the-same-orientation": Parser(\._handledElsewhere, deprecatedNoOp(
-        "indent-for-nested-containers-with-the-same-orientation is deprecated and does nothing. See https://github.com/wbsmolen/aerospork/issues/96")),
+        "indent-for-nested-containers-with-the-same-orientation is deprecated and does nothing.")),
 ].merging(upstreamOnlyKeyParsers) { own, _ in own } // upstream-only keys: reported and ignored
 
 /// A finding against an obsolete key: the key is ignored (or still honoured), and the rest of the
@@ -367,14 +368,7 @@ func parseCommandOrCommands(_ raw: TOMLValueConvertible) -> Parsed<[any Command]
                 // name one. Pointing at either alone would be misleading. A `.pair` of backtraces
                 // in the error, or a second "see also" field, is what would fix the message.
                 .emptyRoot,
-                """
-                The config contains:
-                1. usage of 'split' command
-                2. enable-normalization-flatten-containers = true
-                These two settings don't play nicely together. 'split' command has no effect when enable-normalization-flatten-containers is enabled.
-
-                My recommendation: keep the normalizations enabled, and prefer 'join-with' over 'split'.
-                """,
+                "A binding runs 'split' while enable-normalization-flatten-containers is on. \(splitUnderFlattenAdvice)",
             )]
         }
     }

@@ -50,6 +50,9 @@ swift() {
     fi
 }
 
+# After the `swift` function, which it checks. Exits with the fix when the toolchain would hang the build.
+source ./script/preflight-toolchain.sh
+
 xcodebuild-pretty() {
     log_file="$1"
     shift

@@ -30,9 +30,9 @@ MIT licensed; see [`legal/`](legal/).
    brew install --cask wbsmolen/tap/aerospork
    ```
 
-2. Open AeroSpork. macOS asks for Accessibility permission, and AeroSpork quits.
+2. Open AeroSpork. macOS asks for Accessibility permission, and AeroSpork waits in the menu bar.
 3. Open System Settings > Privacy & Security > Accessibility, and enable AeroSpork.
-4. Open AeroSpork again. It tiles the windows on your screen.
+4. AeroSpork starts by itself and tiles the windows on your screen.
 5. Try the default bindings: `alt-h/j/k/l` move the focus, `alt-shift-h/j/k/l` move a window,
    `alt-1` to `alt-9` switch workspaces, `alt-shift-2` sends a window to workspace 2, and
    `alt-slash` and `alt-comma` change the layout.
@@ -56,24 +56,32 @@ and work the same way. The table lists only the differences.
 | Third-party dependencies | 4 | **2** |
 | Config schema | one syntax | v2 shorthand, older syntax still parses |
 | Windows keep their workspace across a restart | ❌ | ✅ &nbsp;with their monitor and layout |
-| Command surface | **larger** | smaller |
+| Scratchpad and sticky windows | ❌ | ✅ |
+| Command surface | **larger** &nbsp;also shell-like `test`, `eval`, `echo` | smaller |
 | Maturity | **public beta, larger community** | younger fork |
 
 <sub>Upstream column checked against
 AeroSpace <code>main</code> on 2026-07-29: its README
 says AeroSpace "will never provide a GUI for configuration" and that "it's not notarized", its
 <code>Package.swift</code> declares four dependencies, and its guide documents monitor patterns as
-main/secondary/number/regex only.</sub>
+main/secondary/number/regex only. Its command reference, checked on 2026-11-29, has <code>swap</code>
+and <code>subscribe</code>, and no scratchpad or sticky command.</sub>
 
 ## Coming from AeroSpace
 
 AeroSpork is a fork, not a drop-in replacement. Configs and scripts need small edits:
 
-- Copy your config to `~/.aerospork.toml`. AeroSpork does not read `~/.aerospace.toml`, and with no
-  AeroSpork config it runs its default config with no message.
-- Rename `AEROSPACE_*` variables to `AEROSPORK_*`, and the `aerospace` CLI to `aerospork`.
+- AeroSpork does not read `~/.aerospace.toml`. With no AeroSpork config, it runs its default config,
+  and Settings offers to import yours: **Import config** copies it to `~/.aerospork.toml`, renames
+  the `AEROSPACE_*` variables to `AEROSPORK_*` and the `aerospace` CLI to `aerospork`, and leaves
+  the original as it is.
 - A config in the v1 spelling (`[mode.main.binding]`) is rewritten in the v2 spelling on first start.
   The original, with its comments, stays next to it as `<name>.pre-v2`.
+- `swap`, `subscribe` and `on-mode-changed` exist, so bindings and status-bar scripts carry over.
+  Check a `subscribe` script against the event names on its man page.
+- Still absent: `focus-follows-mouse` (reported and ignored), the shell-like commands such as `test`
+  and `eval`, and swipe apps written for AeroSpace, which connect to its socket and never reach
+  AeroSpork.
 
 [Switch from AeroSpace](https://aerospork.app/docs/guide.html#coming-from-aerospace) in the guide
 lists every difference.

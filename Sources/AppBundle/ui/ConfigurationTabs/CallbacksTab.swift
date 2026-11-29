@@ -36,6 +36,13 @@ struct CallbacksTab: View {
                 placeholder: "move-mouse window-lazy-center",
                 keyPath: \.settings.callbacks.onFocusChanged,
             )
+            commandSection(
+                "Binding mode changed",
+                icon: "keyboard",
+                help: "After `mode <name>`, after you leave a mode from the menu, and after a reload that drops the mode you were in. Not at startup. Commands get `AEROSPORK_MODE`, the mode you switched to, and `AEROSPORK_PREV_MODE`, the one you left, so a status bar can show the mode without asking.",
+                placeholder: "exec-and-forget sketchybar --trigger aerospork_mode_change MODE=$AEROSPORK_MODE",
+                keyPath: \.settings.callbacks.onModeChanged,
+            )
 
             Section {
                 Toggle("Inherit AeroSpork's environment", isOn: viewModel.binding(\.settings.exec.inheritEnvVars))

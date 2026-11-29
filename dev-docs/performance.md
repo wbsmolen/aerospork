@@ -268,8 +268,8 @@ Work eliminations counted through the mocks and pinned by tests, not timed. Each
     app) for every element, for every app, on every refresh, and the session focus read asked it
     again. `identifyWindows` looks each element up in the app's own windows first, by `CFHash` and
     `CFEqual`, and asks only on a miss; Finder's child walk asks a role only on a miss too. The
-    record behind it is two read-only probes (`probeA.swift`, `probeB.swift` in the 2026-11
-    validation scratchpad): equality and hashing of `AXUIElement` cost about 47 ns and 27 ns, with no
+    record behind it is two read-only probes, `script/probes/probeA.swift` and
+    `script/probes/probeB.swift` (the first line of each says how to build and run it): equality and hashing of `AXUIElement` cost about 47 ns and 27 ns, with no
     IPC, and were stable across reads in Finder, Discord, Messages, Edge and T3 Code; over 300
     create-and-close cycles AppKit never handed a new window a dead window's element, and no
     element's window id changed. Residual risk: an AX server that is not AppKit (Java, Qt, a custom

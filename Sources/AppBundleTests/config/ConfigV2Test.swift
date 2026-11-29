@@ -90,6 +90,32 @@ final class ConfigV2Test: XCTestCase {
         )
     }
 
+    /// Named once, with both commands and the way out, not once per generated key of the pair.
+    func testAClashNamesBothWorkspacesAndTheWayOut() {
+        assertEquals(parseErrors("mod = 'alt'\nworkspaces = ['dev', 'docs']"), [
+            "mod: 'alt-d' is generated twice, for 'workspace dev' and 'workspace docs'. Rename the workspace, or give it a key of its own: { name = 'docs', key = '<key>' }",
+        ])
+        XCTAssertTrue(parseErrors("mod = 'alt'\nworkspaces = 'h'").first?.contains("'focus left' and 'workspace h'") == true)
+    }
+
+    /// The way out of a clash: a workspace reached by a key other than its initial.
+    func testAWorkspaceEntryNamesItsOwnKey() {
+        let config = parse("mod = 'alt'\nworkspaces = ['dev', { name = 'docs', key = 'o' }, '1-2']")
+        let main = bindings(config)
+        assertEquals(main["alt-d"], "workspace dev")
+        assertEquals(main["alt-o"], "workspace docs")
+        assertEquals(main["alt-shift-o"], "move-node-to-workspace docs")
+        assertEquals(main["alt-2"], "workspace 2")
+        XCTAssertTrue(config.persistentWorkspaces.isSuperset(of: ["dev", "docs", "1", "2"]))
+    }
+
+    func testAWorkspaceEntryNeedsANameAndOneKey() {
+        for entry in ["{ name = 'docs' }", "{ name = 'docs', key = 'alt-o' }", "{ name = '1-9', key = 'o' }", "{ name = 'next', key = 'n' }", "{ name = 'a', key = 'b', why = 1 }"] {
+            XCTAssertNotEqual(parseErrors("mod = 'alt'\nworkspaces = [\(entry)]"), [], entry)
+        }
+        XCTAssertNotEqual(parseErrors("persistent-workspaces = [{ name = 'docs', key = 'o' }]"), [], "persistent-workspaces generates no key")
+    }
+
     func testUnknownModifierIsReported() {
         assertEquals(parseErrors("mod = 'meta'"), ["mod: 'meta' is not a modifier. Use cmd, alt, ctrl or shift"])
     }
@@ -266,5 +292,31 @@ final class ConfigV2Test: XCTestCase {
         assertEquals(b["alt-9"], "workspace 9")
         assertEquals(b["alt-shift-semicolon"], "mode service")
         XCTAssertNotNil(parse(text).modes["service"])
+        // The 1.4 and 1.5 features, bound so that a new user meets them.
+        assertEquals(b["alt-shift-minus"], "move-node-to-scratchpad")
+        assertEquals(b["alt-backtick"], "scratchpad")
+        assertEquals(b["alt-shift-s"], "sticky")
+        assertEquals(b["alt-shift-enter"], "swap dfs-next --wrap-around")
+    }
+
+    /// `[keys]` wins over a generated binding, so an explicit default on a generated key would take
+    /// away focus, move, resize, a layout or a workspace.
+    func testTheShippedDefaultTakesNoGeneratedKey() throws {
+        let table = try TOMLTable(string: try String(contentsOf: defaultConfigUrl, encoding: .utf8))
+        let mod = try XCTUnwrap(table["mod"]?.string)
+        let generated = Set(generatedBindingsV2(mod: mod, workspaces: (1 ... 9).map { DeclaredWorkspace(name: String($0)) }).map(\.notation))
+        let explicit = Set(try XCTUnwrap(table["keys"]?.table).keys.filter { table["keys"]?.table?[$0]?.table == nil })
+        assertEquals(explicit.intersection(generated), [])
+        XCTAssertTrue(explicit.contains("alt-backtick"), "\(explicit)")
+    }
+
+    func testTheI3LikeExampleBindsTheScratchpadAsI3Does() throws {
+        let text = try String(contentsOf: projectRoot.appending(path: "docs/config-examples/i3-like-config-example.toml"), encoding: .utf8)
+        let config = parse(text)
+        let b = bindings(config)
+        assertEquals(b["alt-shift-minus"], "move-node-to-scratchpad")
+        assertEquals(b["alt-minus"], "scratchpad")
+        assertEquals(b["alt-backtick"], "scratchpad --app-bundle-id com.mitchellh.ghostty")
+        assertEquals(config.onWindowDetected.map { $0.matcher.appId }, ["com.mitchellh.ghostty"])
     }
 }

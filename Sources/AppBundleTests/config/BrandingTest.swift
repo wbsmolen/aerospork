@@ -80,6 +80,25 @@ final class BrandingTest: XCTestCase {
         XCTAssertEqual(offenders, [], "use aeroSporkAppId, not a literal:\n" + offenders.joined(separator: "\n"))
     }
 
+    /// Issues that a link in the sources may name: real issues of this repository that the code
+    /// around the link is about. The rebrand rewrote upstream issue numbers onto this repository, so
+    /// a config error sent users to an unrelated appcast change, and comments cited issues that do
+    /// not exist here.
+    private static let citableIssues: Set<String> = ["39"]
+
+    func testIssueLinksNameRealIssues() throws {
+        let link = /aerospork\/issues\/(\d+)/
+        var offenders: [String] = []
+        for (path, text) in try swiftFiles() {
+            for (i, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+                for match in line.matches(of: link) where !Self.citableIssues.contains(String(match.1)) {
+                    offenders.append("\(path):\(i + 1): \(line.trimmingCharacters(in: .whitespaces))")
+                }
+            }
+        }
+        XCTAssertEqual(offenders, [], "link the issue list, or describe the behaviour in prose:\n" + offenders.joined(separator: "\n"))
+    }
+
     /// The exemption must not outlive its reason: the file exists, is scanned, and still needs it.
     func testTheUpstreamMigrationExemptionIsStillNeeded() throws {
         let file = try XCTUnwrap(try swiftFiles().first { $0.path == Self.upstreamMigrationFile }, "exempted file is gone; drop the exemption")

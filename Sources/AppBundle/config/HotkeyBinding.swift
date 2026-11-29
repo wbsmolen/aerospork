@@ -76,6 +76,11 @@ private func hotKeyEventHandler(_ nextHandler: EventHandlerCallRef?, _ event: Ev
     return noErr
 }
 
+/// The keys of each mode, by key notation, that did not register the last time that mode was active.
+/// Usually another app owns the shortcut. The Keys pane marks them, so the state need not be looked
+/// up in the log.
+@MainActor var hotkeysNotRegistered: [String: Set<String>] = [:]
+
 @MainActor var activeMode: String? = mainModeId
 @MainActor func activateMode(_ targetMode: String?) {
     // A reload can drop the mode you are in. Staying "in" it registers no hotkeys at all, which
@@ -87,6 +92,8 @@ private func hotKeyEventHandler(_ nextHandler: EventHandlerCallRef?, _ event: Ev
         if let entry = registeredHotKeys.removeValue(forKey: id) { UnregisterEventHotKey(entry.ref) }
     }
     installHotKeyEventHandlerIfNeeded()
+    // Every binding that failed before is in `plan.register` again, so this pass knows them all.
+    var notRegistered: Set<String> = []
     for binding in plan.register {
         nextHotKeyId += 1
         let id = nextHotKeyId
@@ -106,11 +113,13 @@ private func hotKeyEventHandler(_ nextHandler: EventHandlerCallRef?, _ event: Ev
                 notation: binding.descriptionWithKeyNotation,
             )
         } else {
+            notRegistered.insert(binding.descriptionWithKeyNotation)
             // Not `debugLog`: its records are not persisted, and "this one key does nothing" is what
             // a bug report asks about after the fact. Usually another app owns the shortcut.
             AppLog.config.error("Hotkey \(binding.descriptionWithKeyNotation, privacy: .public) not registered (status \(status, privacy: .public))")
         }
     }
+    if let targetMode { hotkeysNotRegistered[targetMode] = notRegistered }
     let previous = activeMode
     activeMode = targetMode
     // nil is `enable off`, and the reload at startup activates the mode already active: neither fires.

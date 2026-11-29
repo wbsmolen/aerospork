@@ -83,7 +83,7 @@ final class CliConnectionTest: XCTestCase {
     func testTheCliReadsStdinBeforeItConnects() throws {
         let source = try String(contentsOf: projectRoot.appending(path: "Sources/Cli/_main.swift"), encoding: .utf8)
         let read = try XCTUnwrap(source.range(of: "readStdin().orExit()"))
-        let connect = try XCTUnwrap(source.range(of: "UnixSocketConnection.connect(to:"))
+        let connect = try XCTUnwrap(source.range(of: "UnixSocketConnection.connect(toFirstOf:"))
         XCTAssertLessThan(read.lowerBound, connect.lowerBound)
     }
 

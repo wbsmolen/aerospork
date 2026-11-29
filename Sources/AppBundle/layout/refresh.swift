@@ -59,7 +59,7 @@ func runRefreshSessionBlocking(
             gcMonitors()
 
             updateTrayText()
-            EventBroadcaster.shared.emitWorkspaceWindowsChanges()
+            EventBroadcaster.shared.emitWindowChanges()
             try await normalizeLayoutReason()
             if shouldLayoutWorkspaces { try await layoutWorkspaces() }
             // Here as well as at quit: a crash, a force quit and `killall -9` never reach the quit
@@ -116,7 +116,7 @@ func runSession<T>(
             refreshModel()
 
             updateTrayText()
-            EventBroadcaster.shared.emitWorkspaceWindowsChanges()
+            EventBroadcaster.shared.emitWindowChanges()
             try await layoutWorkspaces()
             // After layout, which awaits: this is what gets pushed to macOS, so it must be the latest.
             let focusAfter = focus.windowOrNil
@@ -322,6 +322,12 @@ func refreshObs(_ obs: AXObserver, ax: AXUIElement, notif: CFString, data: Unsaf
 /// window on that display. `size` is the window's own: a corner free for a small window is not free for
 /// a tall one. When every spot reaches another monitor, the one that shows least of the window wins.
 func hideSpot(for size: CGSize, on v: Rect, otherMonitors: [Rect], sliver: CGFloat) -> CGPoint {
+    bestHideSpot(for: size, on: v, otherMonitors: otherMonitors, sliver: sliver).spot
+}
+
+/// `hideSpot`, and how much of the window it leaves on other monitors: 0 when the spot is free. The
+/// Monitors pane asks it about each monitor, so it warns about exactly the arrangement that leaks.
+func bestHideSpot(for size: CGSize, on v: Rect, otherMonitors: [Rect], sliver: CGFloat) -> (spot: CGPoint, overlap: CGFloat) {
     let right = v.maxX - sliver
     let left = v.minX + sliver - size.width
     // macOS keeps a title bar on some screen, so a window hung below a monitor with nothing under it is
@@ -342,7 +348,8 @@ func hideSpot(for size: CGSize, on v: Rect, otherMonitors: [Rect], sliver: CGFlo
             return sum + max(w, 0) * max(h, 0)
         }
     }
-    return (candidates.first { overlap($0) == 0 } ?? candidates.min { overlap($0) < overlap($1) }!).spot
+    let best = candidates.first { overlap($0) == 0 } ?? candidates.min { overlap($0) < overlap($1) }!
+    return (best.spot, overlap(best))
 }
 
 /// Which windows of an invisible workspace a layout parks. Not a native fullscreen window: macOS ignores the move,

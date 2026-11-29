@@ -67,7 +67,7 @@ final class UnresponsiveAppTest: XCTestCase {
     /// The record the Discord incident lacked, and only for the case LaunchServices got wrong: a normal
     /// quit (`isTerminated`) must not write it.
     func testAGoneAppThatLaunchServicesStillListsIsLogged() throws {
-        let body = try sourceBody("private func destroy()", in: "Sources/AppBundle/tree/MacApp.swift")
+        let body = try sourceBody("func destroy()", in: "Sources/AppBundle/tree/MacApp.swift")
         let guardLine = try XCTUnwrap(body.range(of: "if !nsApp.isTerminated {"))
         let notice = try XCTUnwrap(body.range(of: "AppLog.session.notice(\"app "))
         XCTAssertLessThan(guardLine.lowerBound, notice.lowerBound)
@@ -90,10 +90,20 @@ final class UnresponsiveAppTest: XCTestCase {
         _ = MacApp.noteAnswer(pid: pid, answered: true, now: start + 124)
     }
 
-    /// Or the map keeps every pid that ever stopped answering. `destroy()` needs a real app.
-    func testADestroyedAppsEpisodeIsForgotten() throws {
-        let body = try sourceBody("private func destroy()", in: "Sources/AppBundle/tree/MacApp.swift")
-        XCTAssertTrue(body.contains("MacApp.unansweredSince.removeValue(forKey: pid)"))
+    /// Or the map keeps every pid that ever stopped answering, and jobs queued for an app that is gone stay.
+    func testADestroyedAppsEpisodeAndJobsAreForgotten() async throws {
+        let app = await MacApp.forTests()
+        _ = MacApp.noteAnswer(pid: app.pid, answered: false, now: .now)
+        app.setNativeMinimized(7, true)
+        let job = try XCTUnwrap(app.nativeStateJobs[7])
+
+        app.destroy()
+
+        XCTAssertNil(MacApp.unansweredSince[app.pid])
+        XCTAssertTrue(job.isCancelled)
+        XCTAssertTrue(app.nativeStateJobs.isEmpty)
+        XCTAssertNil(app.thread, "a destroyed app still takes jobs")
+        // Needs an app that misses the timeout on its window list, which no test can stop.
         let perApp = try sourceBody("private func refreshAndGetAliveWindowIds", in: "Sources/AppBundle/tree/MacApp.swift")
         XCTAssertTrue(perApp.contains("MacApp.noteAnswer(pid: pid, answered: !outcome.timedOut"), "the window-list read no longer notes answers")
     }
@@ -123,12 +133,24 @@ final class UnresponsiveAppTest: XCTestCase {
     }
 
     /// Each collected window's jobs stayed until its app quit.
-    func testACollectedWindowsJobsAreForgotten() throws {
+    func testACollectedWindowsJobsAreForgotten() async throws {
+        let app = await MacApp.forTests()
+        defer { app.destroy() }
+        app.setNativeFullscreen(7, true)
+        app.setAxFrame(7, .zero, nil)
+        app.setNativeMinimized(8, true)
+        let jobs = [app.nativeStateJobs[7], app.setFrameJobs[7]].compactMap { $0 }
+        assertEquals(jobs.count, 2)
+
+        app.forget(7)
+
+        XCTAssertTrue(jobs.allSatisfy(\.isCancelled))
+        XCTAssertNil(app.nativeStateJobs[7])
+        XCTAssertNil(app.setFrameJobs[7])
+        XCTAssertEqual(app.nativeStateJobs[8]?.isCancelled, false, "another window's job went with it")
+        // Collecting needs a `MacWindow`, which only a registered app makes.
         let body = try sourceBody("func garbageCollect(skipClosedWindowsCache: Bool)", in: "Sources/AppBundle/tree/MacWindow.swift")
         XCTAssertTrue(body.contains("macApp.forget(windowId)"))
-        let forget = try sourceBody("func forget(_ windowId: UInt32)", in: "Sources/AppBundle/tree/MacApp.swift")
-        XCTAssertTrue(forget.contains("setFrameJobs.removeValue(forKey: windowId)?.cancel()"))
-        XCTAssertTrue(forget.contains("nativeStateJobs.removeValue(forKey: windowId)?.cancel()"))
     }
 
     func testEachPassChecksLivenessOnceAndAgainAfterItsAwait() throws {
@@ -156,6 +178,46 @@ final class UnresponsiveAppTest: XCTestCase {
 
         let sweep = try sourceBody("static func startRegularAppSweep()", in: "Sources/AppBundle/tree/MacApp.swift")
         XCTAssertTrue(sweep.contains("|| trustBack {"), "nothing refreshes once trust is granted again")
+    }
+
+    // MARK: - Accessibility not granted yet at startup
+
+    private final class TrustSwitch {
+        var answers: [Bool]
+        var asked = 0
+        var started = 0
+        init(_ answers: [Bool]) { self.answers = answers }
+    }
+
+    /// The first launch quit after the macOS prompt, and the user had to open the app again. It waits
+    /// now, with the menu bar saying so, and starts once when the switch turns on.
+    func testStartupWaitsForTheGrantAndThenStartsOnce() async {
+        let trust = TrustSwitch([false, false, true])
+        let wait = waitForAccessibility(
+            isTrusted: {
+                trust.asked += 1
+                XCTAssertTrue(TrayMenuModel.shared.waitingForAccessibility, "the menu bar shows the wait")
+                return trust.answers.removeFirst()
+            },
+            pollEvery: .milliseconds(1),
+            then: { trust.started += 1 },
+        )
+        XCTAssertTrue(TrayMenuModel.shared.waitingForAccessibility)
+        await wait.value
+        assertEquals(trust.asked, 3)
+        assertEquals(trust.started, 1)
+        XCTAssertFalse(TrayMenuModel.shared.waitingForAccessibility)
+    }
+
+    func testStartupNoLongerQuitsWithoutTheGrant() throws {
+        let start = try sourceBody("func startWhenAccessibilityIsGranted(", in: "Sources/AppBundle/util/accessibility.swift")
+        XCTAssertFalse(start.contains("terminateApp"))
+        XCTAssertTrue(start.contains("waitForAccessibility("))
+        let initApp = try sourceBody("@MainActor public func initAppBundle()", in: "Sources/AppBundle/initAppBundle.swift")
+        XCTAssertTrue(initApp.contains("startWhenAccessibilityIsGranted(startManagingWindows)"))
+        // A quit while waiting managed nothing: saving then would wipe the last run's memory.
+        let quit = try sourceBody("func beforeTermination() async throws {", in: "Sources/AppBundle/util/appBundleUtil.swift")
+        XCTAssertTrue(quit.contains("if !TrayMenuModel.shared.waitingForAccessibility { await restoreWindowsBeforeQuit() }"))
     }
 
     func testARevokedTrustLogsOncePerEpisode() {
@@ -259,13 +321,29 @@ final class UnresponsiveAppTest: XCTestCase {
         }
     }
 
-    func testAnAppThatTimedOutIsNotAskedAgainInTheSamePass() throws {
-        let read = try sourceBody("private func withWindow<T>(", in: "Sources/AppBundle/tree/MacApp.swift")
-        XCTAssertTrue(read.contains("if MacApp.timedOutThisPass.contains(pid) { return nil }"))
-        XCTAssertTrue(read.contains("MacApp.timedOutThisPass.insert(pid)"))
+    /// The app's thread is busy for longer than the test waits, as a stopped app's is: a read that went to it
+    /// would wait.
+    func testAnAppThatTimedOutIsNotAskedAgainInTheSamePass() async throws {
+        let app = await MacApp.forTests()
+        defer { app.destroy(); MacApp.timedOutThisPass = [] }
+        _ = app.thread?.runInLoopAsync { _ in Thread.sleep(forTimeInterval: 3) }
+        MacApp.timedOutThisPass = [app.pid]
+        let start = ContinuousClock.now
 
+        assertNil(try await app.getAxTitle(1))
+        do {
+            _ = try await app.getFocusedWindow()
+            XCTFail("an app that timed out this pass reported its focus")
+        } catch is NativeFocusUnknown {}
+
+        XCTAssertLessThan(start.duration(to: .now), .seconds(1), "the stopped app was asked again")
+    }
+
+    /// Needs a read that goes unanswered, which no app under test does: this process answers its own reads.
+    func testATimeoutIsRecordedWhereItIsMeasured() throws {
+        let read = try sourceBody("private func withWindow<T>(", in: "Sources/AppBundle/tree/MacApp.swift")
+        XCTAssertTrue(read.contains("MacApp.timedOutThisPass.insert(pid)"))
         let focused = try sourceBody("func getFocusedWindow()", in: "Sources/AppBundle/tree/MacApp.swift")
-        XCTAssertTrue(focused.contains("if MacApp.timedOutThisPass.contains(pid) { throw NativeFocusUnknown() }"))
         XCTAssertTrue(focused.contains("MacApp.timedOutThisPass.insert(pid)"))
 
         let alive = try sourceBody("private func refreshAndGetAliveWindowIds", in: "Sources/AppBundle/tree/MacApp.swift")

@@ -155,6 +155,7 @@ final class ConfigV2MigrationTest: XCTestCase {
             "onWindowDetected": { $0.onWindowDetected = [WindowDetectedCallback(rawRun: [parseCommand("layout floating").cmdOrDie])] },
             "preservedWorkspaceNames": { $0.preservedWorkspaceNames = ["z"] },
             "autoMoveWorkspacesOnMonitorConnect": { $0.autoMoveWorkspacesOnMonitorConnect.toggle() },
+            "openEmptyWorkspacesOnFocusedMonitor": { $0.openEmptyWorkspacesOnFocusedMonitor.toggle() },
             "showMenuBarIcon": { $0.showMenuBarIcon.toggle() },
             "showDockIcon": { $0.showDockIcon.toggle() },
         ]

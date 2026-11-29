@@ -54,8 +54,11 @@ Inside `Sources/AppBundle/`:
 ## Client and server
 
 The `aerospork` CLI is the client, and the app is the server. They talk over an `AF_UNIX` socket at
-`/tmp/<bundle-id>-<user>.sock`. Each build has its own bundle ID, so the debug build and the release
-build have separate sockets (`com.wbs.aerospork.debug` and `com.wbs.aerospork`).
+`<per-user temporary directory>/<bundle-id>.sock`, the directory that
+`confstr(_CS_DARWIN_USER_TEMP_DIR)` names (`/var/folders/…/T/`). Each build has its own bundle ID, so
+the debug build and the release build have separate sockets (`com.wbs.aerospork.debug` and
+`com.wbs.aerospork`). `cliSocketPaths` in `Common/util/commonUtil.swift` computes the paths, and both
+ends call it.
 
 A CLI command goes through these steps:
 
@@ -70,9 +73,26 @@ A CLI command goes through these steps:
 The framing is native POSIX code in `Common/util/UnixSocket.swift`. There is no third-party socket
 library.
 
+**Rule.** The socket is in the per-user temporary directory, which only its account can write, and
+never only in `/tmp`. The server also listens on the old path, `/tmp/<bundle-id>-<user>.sock`, and a
+failure to bind that path costs nothing else. The CLI tries the new path first and the old path next.
+**Reason.** `/tmp` is world-writable and sticky, so another account could create the path first, and
+the server could then neither remove nor bind it: any local account could switch the CLI off. The old
+path stays for status bars and scripts that name it, and for a new CLI that talks to an older server.
+**Test.** `UnixSocketTest.testTheSocketIsWhereNoOtherAccountCanWrite`,
+`testTheCliFallsBackToTheOldPathWhenTheNewOneIsAbsent`, `testTheServerListensOnEveryPathItIsGiven`,
+`DegradeInsteadOfDieTest.testACliSocketPathWeCannotBindDoesNotTakeTheAppDown`.
+
 **Rule.** Both ends check with `getpeereid` that the other end runs as the same user, and hang up if
-it does not. **Reason.** The socket is in `/tmp`, so the file system alone does not keep other users
-out. **Test.** `UnixSocketTest`, `SocketCodecTest`, `CliConnectionTest`, `ServerProtocolTest`.
+it does not. **Reason.** Another account can create the old path in `/tmp`, so the file system alone
+does not keep other users out. **Test.** `UnixSocketTest`, `SocketCodecTest`, `CliConnectionTest`,
+`ServerProtocolTest`.
+
+**Rule.** The server serves at most 64 connections at once (`maxCliConnections`), on every path
+together. A client past the cap gets a failure that says why, and the server hangs up. **Reason.**
+Each connection holds a thread while it waits on its client, so a status bar that runs the CLI in a
+loop could use up the threads of the window manager. **Test.**
+`ServerProtocolTest.testConnectionsPastTheCapAreTurnedAwayUntilASlotFrees`.
 
 **Rule.** A disabled server answers only `enable`. The server refuses `exec-and-forget` from the CLI.
 **Reason.** The refusal keeps a shell command from looking like a window-manager subcommand. It is not
@@ -100,8 +120,10 @@ frames, written on a dispatch queue of its own. A full queue or a failed write d
 the server keeps at most 16 subscribers. The frame timeout stays on every write, and the wait for the
 client to hang up has none. The CLI reads a stream with no reply timeout. A disabled server refuses
 `subscribe`, and `enable off` ends every stream with a last failure answer that says why. Every emit
-site passes its payload as an autoclosure behind a subscriber check, and the per-workspace window
-diff keeps no state, and walks no window, while no subscriber asks for `workspace-windows-changed`.
+site passes its payload as an autoclosure behind a subscriber check. The per-workspace window diff
+keeps no state, and walks no window, while no subscriber asks for `workspace-windows-changed`, and
+the per-window layout diff does the same for `window-layout-changed`. A new event or field stays in
+`"version": 1`, and the page tells readers to skip what they do not know.
 
 **Reason.** A stream inside a session would hold `sessionGate` for as long as it stays connected,
 and every other session would wait behind it. A server that waited on a slow client would grow its
@@ -340,6 +362,13 @@ item 8). A session that waited for another session would deadlock on `sessionGat
 
 **Test.** `RefreshSchedulerTest`, including `testNoCommandStartsANestedSession`.
 
+**Rule.** A session that holds `sessionGate` longer than `abandonAfter` (10 s) no longer holds back
+refreshes, so a refresh can run beside its body. A window that a refresh collects is taken out with
+`unbindForGood`, and `bind(to:)` refuses it after that. **Reason.** The body can hold the window across
+an await and bind it again when the await returns. Nothing collects a window twice, so its tile stayed
+with no window behind it. **Test.**
+`RefreshSchedulerTest.testAWindowCollectedUnderAnAbandonedSessionGetsNoTileBack`.
+
 **Rule.** `MacApp.setFrame` skips the Accessibility writes when a window already has the target
 frame. **Reason.** Each write costs a round trip to the app, and a redundant write redraws the frame
 buffer, which is slow over DisplayLink and USB. **Test.** `AxWriteTest`.
@@ -394,8 +423,8 @@ Fingerprint `width` and `height` are in points, the unit of `%{monitor-width}` a
 monitor of each workspace, and the tiling tree of each workspace. It writes them to
 `~/Library/Caches/<bundle-id>/workspace-memory.json` with mode `0600`.
 
-**Rule.** Keep the file in `~/Library/Caches`, not in `/tmp`. **Reason.** The socket in `/tmp` is a
-meeting point whose security comes from the permissions on the socket. This file is read at startup
+**Rule.** Keep the file in `~/Library/Caches`, not in `/tmp`. **Reason.** The socket is a meeting
+point whose security comes from `getpeereid` and the permissions on the socket. This file is read at startup
 and acted on, so a file planted in a directory that everyone can write would decide where the windows
 of another user go. **Test.** `WorkspaceMemoryTest.testTheDefaultLocationIsNotWorldWritable`,
 `testTheStateFileIsNotReadableByOtherUsers`.
@@ -427,6 +456,12 @@ The rest of the restore works like this:
 
 - `restoreVisibleWorkspaces` puts each monitor back on the workspace it showed. The focused monitor
   is the exception: it keeps the workspace that focus took from macOS.
+  It also puts each other remembered workspace back on its monitor. That includes an empty declared
+  workspace, which has no window to carry its monitor: the file records the monitor of every
+  workspace that has one of its own (`hasOwnMonitor`), and a save keeps the remembered monitor of a
+  declared workspace until it has one again. A workspace that never had a monitor of its own is
+  not recorded, so it is not pinned to the main monitor of the day. **Test.**
+  `WorkspaceMemoryTest.testAnEmptyDeclaredWorkspaceKeepsItsMonitorAcrossARestart`.
 - `restoreLayout` builds the whole tiling tree of a workspace again from the file each time a window
   arrives, so apps can answer in any order, and normalization can flatten a half-filled container in
   between. It stops when the user changes a layout (`stopRestoringLayouts`). It shares
@@ -527,9 +562,15 @@ drops other keys with no error. A build without `SUFeedURL` never finds an updat
 
 **Rule.** Sign the nested code deepest first before you seal the bundle, copy the framework with
 `cp -R`, and check that each nested Mach-O file has its own signature. **Reason.** Sparkle puts a
-framework with its own XPC helpers in `Contents/Frameworks`. `cp -r` replaces the symlinks of the
+framework with its own helpers in `Contents/Frameworks`. `cp -r` replaces the symlinks of the
 framework with copies, and the bundle format becomes ambiguous. **Test.** `build-release.sh` checks
 each nested signature.
+
+**Rule.** The release build removes Sparkle's Downloader and Installer XPC services, and refuses to
+build when `Info.plist` sets `SUEnableDownloaderService` or `SUEnableInstallerLauncherService`.
+**Reason.** Sparkle uses those services only for a sandboxed app that opts in. AeroSpork is not
+sandboxed, so they were signed code that never ran. Updates go through `Autoupdate` and
+`Updater.app`, which stay. **Test.** `build-release.sh` checks the two keys.
 
 **Rule.** Never edit `updates-site/appcast.xml` by hand. To change it, re-sign it with `sign_update`
 and deploy it again. **Reason.** Builds set `SURequireSignedFeed`, so a build refuses a feed that is
@@ -557,10 +598,15 @@ unified log does not keep, so the records exist only for a `log stream` that is 
 is safe anywhere, including hot paths.
 
 **Rule.** `debugLog` takes its message as an `@autoclosure`, so it does not build the message when
-the trace is off. The trace is on only when `AEROSPORK_DEBUG_LOG` is set at run time, not under
-`#if DEBUG`. **Reason.** A build that ships to users can still be compiled with `DEBUG`, so a
-compile-time gate is not enough. **Test.**
-`PerfInvariantsTest.testDebugLogDoesNotEvaluateItsMessageWhenGateIsOff`.
+the trace is off. The gate is decided at run time, never under `#if DEBUG`: it starts on when
+`AEROSPORK_DEBUG_LOG` is set at launch, and `aerospork debug-log on|off` switches it in the running
+app. The gate stays one unlocked `Bool` load. **Reason.** A build that ships to users can still be
+compiled with `DEBUG`, so a compile-time gate is not enough. Switching it took `launchctl` and a
+restart that had to wait for the old copy to exit, and a lock on every `debugLog` call would cost the
+hot paths for a switch that a racing read gets wrong by one line at most. A command, not a menu item:
+the menu is a remote control, and the trace is read from a terminal anyway. **Test.**
+`PerfInvariantsTest.testDebugLogDoesNotEvaluateItsMessageWhenGateIsOff`,
+`DebugLogCommandTest`.
 
 **Rule.** No bare `print` in a hot file. **Reason.** An unconditional `print` in
 `forceAssignedMonitor` wrote to stdout many times per refresh, and the CLI printed `[DEBUG]` lines on

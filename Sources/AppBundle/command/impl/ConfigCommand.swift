@@ -193,6 +193,7 @@ extension [Command] {
         "show-dock-icon": flag(config.showDockIcon),
         "automatically-unhide-macos-hidden-apps": flag(config.automaticallyUnhideMacosHiddenApps),
         "auto-move-workspaces-on-monitor-connect": flag(config.autoMoveWorkspacesOnMonitorConnect),
+        "open-empty-workspaces-on-focused-monitor": flag(config.openEmptyWorkspacesOnFocusedMonitor),
         "enable-normalization-flatten-containers": flag(config.enableNormalizationFlattenContainers),
         "enable-normalization-opposite-orientation-for-nested-containers":
             flag(config.enableNormalizationOppositeOrientationForNestedContainers),

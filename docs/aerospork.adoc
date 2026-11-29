@@ -46,7 +46,7 @@ Binding modes::
 aerospork-mode(1), aerospork-trigger-binding(1)
 
 AeroSpork and the system::
-aerospork-enable(1), aerospork-reload-config(1), aerospork-open-settings(1), aerospork-exec-and-forget(1), aerospork-volume(1)
+aerospork-enable(1), aerospork-reload-config(1), aerospork-open-settings(1), aerospork-exec-and-forget(1), aerospork-volume(1), aerospork-debug-log(1)
 
 Query commands (CLI only)::
 aerospork-config(1), aerospork-debug-windows(1), aerospork-list-apps(1), aerospork-list-exec-env-vars(1), aerospork-list-modes(1), aerospork-list-monitors(1), aerospork-list-windows(1), aerospork-list-workspaces(1), aerospork-subscribe(1)
@@ -66,8 +66,11 @@ See https://aerospork.app/docs/guide.html#troubleshooting[the guide on troublesh
 ~/.aerospork.toml, $XDG_CONFIG_HOME/aerospork/aerospork.toml::
 The config. AeroSpork reads one of them. See aerospork-config(1).
 
+$(getconf DARWIN_USER_TEMP_DIR)<bundle-id>.sock::
+The socket that the CLI talks to the app through, in the temporary directory of your account, which no other account can write. A release build and a debug build each have their own socket, so the CLI of one build cannot reach the app of the other.
+
 /tmp/<bundle-id>-<user>.sock::
-The socket that the CLI talks to the app through. A release build and a debug build each have their own socket, so the CLI of one build cannot reach the app of the other.
+The old path of the socket. The app still listens there for scripts that name it. Use the path above in new scripts.
 
 == Diagnostics
 

@@ -38,6 +38,19 @@ class Window: TreeNode, Hashable {
     @MainActor
     func closeAxWindow() { die("Not implemented") }
 
+    /// Set by `unbindForGood`. `bind(to:)` refuses such a window.
+    private(set) var isCollected = false
+
+    /// Takes the window out of the tree for good, as a refresh does to a window it collects. A session whose
+    /// body outlives `abandonAfter` can still hold the window, and bind it again once its await returns.
+    /// Nothing collects a window twice, so the tile it took would then stay, with no window behind it.
+    @MainActor
+    @discardableResult
+    func unbindForGood() -> BindingData {
+        isCollected = true
+        return unbindFromParent()
+    }
+
     /// The app answered a resize to `asked` with the larger `got`: it will not go that small. Returns
     /// whether anything was learned, i.e. whether the tiles need re-splitting. Comes back down through
     /// `noteCurrentSize`, or by being forgotten when `layoutTiles` sees the row change or `balance-sizes` or
@@ -139,6 +152,18 @@ extension Window {
     @MainActor var isSticky: Bool {
         get { stickyWindowIds.contains(windowId) }
         set { if newValue { stickyWindowIds.insert(windowId) } else { stickyWindowIds.remove(windowId) } }
+    }
+
+    /// What `%{window-x}`, `%{window-y}`, `%{window-width}` and `%{window-height}` report, in points and in the
+    /// global coordinates of every AeroSpork rect. nil for a window that is not on screen: on a workspace that is not
+    /// visible (parked in a corner, which no script wants), minimized, hidden with its app, or put away in the
+    /// scratchpad. A tiled window reports its tile from the last layout, with no round trip to the app. Any other
+    /// window costs one frame read.
+    @MainActor
+    func frameForFormat() async throws -> Rect? {
+        guard nodeWorkspace?.isVisible == true, !(parent is MacosHiddenAppsWindowsContainer) else { return nil }
+        if parent is TilingContainer, !isFullscreen, let rect = lastAppliedLayoutPhysicalRect { return rect }
+        return try await getAxRect()
     }
 
     @discardableResult

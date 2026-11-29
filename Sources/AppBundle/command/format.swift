@@ -1,7 +1,8 @@
 import Common
 
 enum AeroObj {
-    case window(window: Window, title: String)
+    /// `frame` is read only for a format that asks for it: see `Window.frameForFormat`.
+    case window(window: Window, title: String, frame: Rect? = nil)
     case workspace(Workspace)
     case app(any AbstractApp)
     case monitor(Monitor)
@@ -43,7 +44,10 @@ extension [AeroObj] {
                         curCellParts.append(literal)
                     case .interVar(let value):
                         switch value.expandFormatVar(obj: obj) {
-                            case .success(let expanded): curCellParts.append(expanded.scalarDescription ?? "")
+                            case .success(let expanded):
+                                let text = expanded.scalarDescription ?? ""
+                                // %{newline} and %{tab} are the user's own layout; every other value may come from an app.
+                                curCellParts.append(PlainInterVar(rawValue: value) == nil ? text.replacingControlCharacters : text)
                             case .failure(let error): errors.append(error)
                         }
                 }
@@ -82,6 +86,14 @@ enum FormatVar: Equatable {
         case windowIsFloating = "window-is-floating"
         case windowLayout = "window-layout"
         case windowOrientation = "window-orientation"
+        case windowIsScratchpad = "window-is-scratchpad"
+        case windowX = "window-x"
+        case windowY = "window-y"
+        case windowWidth = "window-width"
+        case windowHeight = "window-height"
+
+        /// Needs the window's frame, which `list-windows` reads only for a format that asks.
+        var needsFrame: Bool { [.windowX, .windowY, .windowWidth, .windowHeight].contains(self) }
     }
 
     enum WorkspaceFormatVar: String, Equatable, CaseIterable {
@@ -106,6 +118,7 @@ enum FormatVar: Equatable {
         case monitorVendorId = "monitor-vendor-id"
         case monitorModelId = "monitor-model-id"
         case monitorSerialNumber = "monitor-serial-number"
+        case monitorUuid = "monitor-uuid"
         case monitorWidth = "monitor-width"
         case monitorHeight = "monitor-height"
     }
@@ -147,6 +160,16 @@ private func _getAvailableInterVars(for kind: AeroObjKind) -> [String] {
     }
 }
 
+extension String {
+    /// Each control character (C0, DEL and C1, tab and newline included) as U+FFFD. A window title
+    /// is text any app sets, so an escape sequence in one would reach the terminal of whoever runs
+    /// `list-windows`, and a newline would forge a line of output for a script. JSON output escapes
+    /// these already and does not use this.
+    var replacingControlCharacters: String {
+        String(String.UnicodeScalarView(unicodeScalars.map { $0.properties.generalCategory == .control ? "\u{FFFD}" : $0 }))
+    }
+}
+
 private struct Cell<T> {
     let value: T
     let rightPadding: Bool
@@ -159,13 +182,13 @@ extension String {
         switch (obj, formatVar) {
             case (_, .none): break
 
-            case (.window(let w, _), .workspace):
+            case (.window(let w, _, _), .workspace):
                 return w.nodeWorkspace.flatMap(AeroObj.workspace).map(expandFormatVar) ?? .success(.string("NULL-WORKSPACE"))
-            case (.window(let w, _), .monitor):
+            case (.window(let w, _, _), .monitor):
                 return w.nodeMonitor.flatMap(AeroObj.monitor).map(expandFormatVar) ?? .success(.string("NULL-MONITOR"))
-            case (.window(let w, _), .app):
+            case (.window(let w, _, _), .app):
                 return expandFormatVar(obj: .app(w.app))
-            case (.window(_, _), .window): break
+            case (.window, .window): break
 
             case (.workspace(let ws), .monitor):
                 return expandFormatVar(obj: AeroObj.monitor(ws.workspaceMonitor))
@@ -175,7 +198,7 @@ extension String {
             case (.monitor(_), _): break
         }
         switch (obj, formatVar) {
-            case (.window(let w, let title), .window(let f)):
+            case (.window(let w, let title, let frame), .window(let f)):
                 return switch f {
                     case .windowId: .success(.uint32(w.windowId))
                     case .windowIsFullscreen: .success(.bool(w.isFullscreen))
@@ -188,6 +211,12 @@ extension String {
                         .success(.string((w.parent as? TilingContainer)?.layout.rawValue ?? (w.isFloating ? "floating" : "")))
                     case .windowOrientation:
                         .success(.string((w.parent as? TilingContainer).map { $0.orientation == .h ? "horizontal" : "vertical" } ?? ""))
+                    case .windowIsScratchpad: .success(.bool(w.isScratchpad))
+                    // Empty, and null in JSON, for a window that is not on screen.
+                    case .windowX: .success(frame.map { .int(Int($0.topLeftX.rounded())) } ?? .null)
+                    case .windowY: .success(frame.map { .int(Int($0.topLeftY.rounded())) } ?? .null)
+                    case .windowWidth: .success(frame.map { .int(Int($0.width.rounded())) } ?? .null)
+                    case .windowHeight: .success(frame.map { .int(Int($0.height.rounded())) } ?? .null)
                 }
             case (.workspace(let w), .workspace(let f)):
                 return switch f {
@@ -224,6 +253,7 @@ extension String {
                         } else {
                             .success(.string(""))
                         }
+                    case .monitorUuid: .success(.string(m.fingerprint?.displayUUID ?? ""))
                     case .monitorWidth: .success(.int(Int(m.width)))
                     case .monitorHeight: .success(.int(Int(m.height)))
                 }

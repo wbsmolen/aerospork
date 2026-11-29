@@ -125,9 +125,9 @@ if test "$build_version" = "$feed_version" || test "$(printf '%s\n%s\n' "$feed_v
 fi
 
 # A tag at HEAD is a re-run after a step before the site deploy failed, so the tag step reuses it and
-# the release step re-uploads the archives. Once the deploy landed the live feed names this version and
-# the checks above refuse a re-run, which is right: only the appcast PR is left. Anywhere else, the
-# version was already cut from other code.
+# the release step uploads what the release lacks (see the asset check below). Once the deploy landed
+# the live feed names this version and the checks above refuse a re-run, which is right: only the
+# appcast PR is left. Anywhere else, the version was already cut from other code.
 tag_exists=false
 if tagged_commit="$(git rev-parse -q --verify "refs/tags/v$build_version^{commit}")"; then
     if test "$tagged_commit" != "$(git rev-parse HEAD)"; then
@@ -163,16 +163,47 @@ for app in "$notary_check_dir/dist/aerospork-v$build_version/AeroSpork.app" "$no
 done
 rm -rf "$notary_check_dir"
 
+# A release asset is never replaced. A release left by a failed run keeps an asset whose bytes are
+# this build's, and anything else stops the publish here, before the tag. When a re-run replaced
+# assets, whoever could change one between two runs got their bytes signed into the appcast and
+# hashed into the cask. A rebuild is signed again, so its archives never match the last run's: a
+# release that has them needs them deleted by hand, which is a decision, not a side effect.
+release_exists=false
+to_upload=("$dist_zip" "$sparkle_zip")
+if gh release view "v$build_version" --repo "$repo" > /dev/null 2>&1; then
+    release_exists=true
+    to_upload=()
+    asset_names="$(gh release view "v$build_version" --repo "$repo" --json assets -q '.assets[].name')"
+    for artifact in "$dist_zip" "$sparkle_zip"; do
+        name="$(basename "$artifact")"
+        if ! grep -qxF "$name" <<< "$asset_names"; then
+            to_upload+=("$artifact")
+            continue
+        fi
+        rm -rf "$work_dir/existing-asset"
+        gh release download "v$build_version" --repo "$repo" --pattern "$name" --dir "$work_dir/existing-asset"
+        if ! cmp -s "$work_dir/existing-asset/$name" "$artifact"; then
+            echo "!!! Release v$build_version already has $name, and its bytes are not this build's. Nothing new has been published. !!!" > /dev/stderr
+            echo "If it is from a failed run of yours, delete it and run again:" > /dev/stderr
+            echo "    gh release delete-asset v$build_version $name --repo $repo" > /dev/stderr
+            echo "If you did not upload it, find out who did before you publish anything." > /dev/stderr
+            exit 1
+        fi
+        echo "Release v$build_version already has $name with this build's bytes. Kept."
+    done
+fi
+
 if ! "$tag_exists"; then
     git tag -a "v$build_version" -m "v$build_version"
 fi
 # Also when the tag existed: a no-op if it is on GitHub, and the missing step if the last push failed.
 git push origin "v$build_version"
 
-# A re-run rebuilt and re-signed both archives, so a release left by the failed run gets the new files:
-# the appcast below signs these bytes, and a stale download would fail its signature.
-if gh release view "v$build_version" --repo "$repo" > /dev/null 2>&1; then
-    gh release upload "v$build_version" --repo "$repo" --clobber "$dist_zip" "$sparkle_zip"
+# Only what the check before the tag found missing. gh refuses to upload over an existing asset.
+if "$release_exists"; then
+    if test "${#to_upload[@]}" -gt 0; then
+        gh release upload "v$build_version" --repo "$repo" "${to_upload[@]}"
+    fi
 else
     gh release create "v$build_version" --repo "$repo" --title "AeroSpork $build_version" \
         --notes-file "$notes_file" "$dist_zip" "$sparkle_zip"
@@ -228,6 +259,14 @@ if ! "$sparkle_bin/sign_update" --verify "$published" "$signature" > /dev/null 2
     echo "!!! The appcast signature does not verify against the published asset !!!" > /dev/stderr
     exit 1
 fi
+# The same for the distribution zip, which the cask below hashes from the local copy: what GitHub
+# serves has to be those bytes, or the cask would attest to a download nobody here built.
+published_dist="$appcast_workdir/published-dist.zip"
+curl -fsSL -o "$published_dist" "https://github.com/$repo/releases/download/v$build_version/aerospork-v$build_version.zip"
+if ! cmp -s "$published_dist" "$dist_zip"; then
+    echo "!!! GitHub serves other bytes for aerospork-v$build_version.zip than this build made. The site and the tap are not updated !!!" > /dev/stderr
+    exit 1
+fi
 
 # Deploys the appcast together with the site pages and the built docs under /docs/, so the hosted
 # documentation always matches the newest published build. It authenticates with your gcloud login.
@@ -254,6 +293,7 @@ fi
 ./script/build-brew-cask.sh \
     --cask-name aerospork \
     --zip-uri "https://github.com/$repo/releases/download/v$build_version/aerospork-v$build_version.zip" \
+    --zip-file "$dist_zip" \
     --build-version "$build_version"
 
 if test -n "$cask_git_repo_path"; then

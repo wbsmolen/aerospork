@@ -59,6 +59,15 @@ outer = 8    # between windows and the monitor edge
 alt-shift-semicolon = "mode service"
 # alt-enter = "exec-and-forget open -na Ghostty"
 
+# Trade places with the next window. Focus goes along, so press again to keep moving it.
+alt-shift-enter = "swap dfs-next --wrap-around"
+# Float the focused window and keep it on screen on every workspace of its monitor. Again to stop.
+alt-shift-s = "sticky"
+# The scratchpad, as in i3: put the focused window out of sight, and call it up on any workspace.
+# i3 calls it up with mod-minus, which shrinks the window here, so it is mod-backtick.
+alt-shift-minus = "move-node-to-scratchpad"
+alt-backtick = "scratchpad"
+
 # A binding mode. Enter it with `mode <name>`. Leave it with `mode main`.
 [keys.service]
 esc = ["reload-config", "mode main"]

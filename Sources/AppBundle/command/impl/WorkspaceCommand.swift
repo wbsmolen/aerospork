@@ -29,7 +29,7 @@ struct WorkspaceCommand: Command {
         if focusedWs.name == workspaceName {
             return handleNoop("Workspace '\(workspaceName)' is already focused.", failIfNoop: args.failIfNoop, io: io)
         } else {
-            return Workspace.get(byName: workspaceName).focusWorkspace()
+            return Workspace.get(byName: workspaceName).switchToWorkspace()
         }
     }
 }

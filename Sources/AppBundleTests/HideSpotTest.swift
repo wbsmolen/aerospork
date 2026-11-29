@@ -51,4 +51,35 @@ final class HideSpotTest: XCTestCase {
         let small = CGSize(width: 100, height: 100)
         assertEquals(hideSpot(for: small, on: monitor, otherMonitors: [tallerOnTheRight], sliver: 1), CGPoint(x: -99, y: 999))
     }
+
+    // MARK: - The Monitors pane's warning
+
+    private func row(_ name: String, _ r: Rect) -> ConfigurationViewModel.MonitorRow {
+        ConfigurationViewModel.MonitorRow(name: name, resolution: "", rect: CGRect(x: r.minX, y: r.minY, width: r.width, height: r.height))
+    }
+
+    /// The arrangement above has a free spot for every monitor, so the pane says nothing.
+    func testTheUltrawideArrangementIsNotWarnedAbout() {
+        let rows = [row("wide", ultrawide), row("left", leftFourK), row("right", rightFourK)]
+        assertEquals(ConfigurationViewModel.monitorsThatShowHiddenWindows(rows).map(\.name), [])
+    }
+
+    /// The middle of three in a row touches a neighbour at each corner and side: the guide's bad arrangement.
+    func testTheMiddleOfThreeInARowIsWarnedAbout() {
+        let rows = [
+            row("left", Rect(topLeftX: -1920, topLeftY: 0, width: 1920, height: 1080)),
+            row("middle", Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080)),
+            row("right", Rect(topLeftX: 1920, topLeftY: 0, width: 1920, height: 1080)),
+        ]
+        assertEquals(ConfigurationViewModel.monitorsThatShowHiddenWindows(rows).map(\.name), ["middle"])
+        assertEquals(ConfigurationViewModel.monitorsThatShowHiddenWindows([rows[1]]).map(\.name), [])
+    }
+
+    /// macOS leaves `spans-displays` unset on a new Mac, where separate Spaces are on.
+    func testSeparateSpacesAreOnUnlessSpansDisplaysIsTrue() {
+        XCTAssertTrue(ConfigurationViewModel.displaysHaveSeparateSpaces(spansDisplays: nil))
+        XCTAssertTrue(ConfigurationViewModel.displaysHaveSeparateSpaces(spansDisplays: false))
+        XCTAssertFalse(ConfigurationViewModel.displaysHaveSeparateSpaces(spansDisplays: true))
+        XCTAssertFalse(ConfigurationViewModel.displaysHaveSeparateSpaces(spansDisplays: NSNumber(value: 1)))
+    }
 }

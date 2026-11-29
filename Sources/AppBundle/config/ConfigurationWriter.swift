@@ -104,10 +104,31 @@ enum ConfigurationWriter {
         if isLink, !FileManager.default.isWritableFile(atPath: resolved.deletingLastPathComponent().path) {
             throw WriteRefused(reason: "\(target.path) is a link to a read-only file. Edit it where it is managed.")
         }
-        if FileManager.default.fileExists(atPath: target.path) { try backUpOncePerSession(target) }
         // The watcher sees this write and re-arms on the new file, through a link too. The caller's
         // apply records these bytes as applied, so the watcher does not reload them a second time.
+        guard FileManager.default.fileExists(atPath: resolved.path) else { return try createPrivately(Data(result.utf8), at: resolved) }
+        if FileManager.default.fileExists(atPath: target.path) { try backUpOncePerSession(target) }
+        // The atomic write keeps the mode of the file it replaces.
         try result.write(to: resolved, atomically: true, encoding: .utf8)
+    }
+
+    /// Creates `url` with mode 0600, all at once: written to a temporary file of that mode in the
+    /// same folder, then renamed. A config can hold secrets in `[exec.env-vars]`, and a file made the
+    /// usual way is 0644, which every user of the Mac can read. The rename means the watcher never
+    /// sees a half-written file.
+    static func createPrivately(_ data: Data, at url: URL) throws {
+        let temp = url.deletingLastPathComponent().appending(path: ".\(url.lastPathComponent).\(UUID().uuidString).tmp")
+        let fd = open(temp.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+        guard fd >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        do {
+            let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            try handle.write(contentsOf: data)
+            try handle.close()
+            guard rename(temp.path, url.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        } catch {
+            unlink(temp.path)
+            throw error
+        }
     }
 
     // MARK: - Backups
@@ -215,7 +236,11 @@ enum ConfigurationWriter {
         // Only rewrite the ones that actually changed -- rewriting in place would also normalize
         // quoting.
         for scalar in Settings.scalarKeys where scalar.literal(vm.settings) != scalar.literal(vm.loaded) {
-            setKey(&lines, section: nil, key: scalar.key, value: scalar.literal(vm.settings))
+            if let value = scalar.literal(vm.settings) {
+                setKey(&lines, section: nil, key: scalar.key, value: value)
+            } else {
+                removeKey(&lines, section: nil, key: scalar.key)
+            }
         }
 
         let (now, before) = (vm.settings.asWritten, vm.loaded.asWritten)
@@ -562,7 +587,7 @@ enum ConfigurationWriter {
         }
     }
 
-    private static func removeKey(_ lines: inout [String], section: String, key: String) {
+    private static func removeKey(_ lines: inout [String], section: String?, key: String) {
         if let i = keyLine(lines, section, key) { lines.remove(at: i) }
     }
 

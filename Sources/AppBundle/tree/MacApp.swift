@@ -25,10 +25,11 @@ final class MacApp: AbstractApp {
     private let axObserver: ThreadGuardedValue<AXObserver> // one per app; every window subscribes on it
     private let appAxSubscription: ThreadGuardedValue<AxSubscription> // keep the subscription in memory
     private let windows: ThreadGuardedValue<[UInt32: AxWindow]> = .init([:])
-    private var thread: Thread?
-    private var setFrameJobs: [UInt32: RunLoopJob] = [:]
+    /// Readable, like the jobs below, for the tests that drive `forTests()`.
+    private(set) var thread: Thread?
+    private(set) var setFrameJobs: [UInt32: RunLoopJob] = [:]
     /// Not `setFrameJobs`: the layout write that follows would cancel an un-fullscreen still in the queue.
-    private var nativeStateJobs: [UInt32: RunLoopJob] = [:]
+    private(set) var nativeStateJobs: [UInt32: RunLoopJob] = [:]
     @MainActor private static var focusJob: RunLoopJob? = nil
     /// Apps that have already made this refresh pass wait out `axMessagingTimeout`.
     ///
@@ -250,6 +251,26 @@ final class MacApp: AbstractApp {
         await awaitRegistration(of: pid)
         try checkCancellation()
         return allAppsMap[pid]
+    }
+
+    /// Test seam: this very process as an app, on an AX thread of its own, subscribed to nothing, so its AX
+    /// reads reach no other app and it writes nothing anywhere. Never in `allAppsMap`. Its `pid` is what LaunchServices says for a test runner, -1, so nothing
+    /// keyed by pid can meet a real app's.
+    @MainActor static func forTests() async -> MacApp {
+        let nsApp = NSRunningApplication.current
+        let pid = ProcessInfo.processInfo.processIdentifier
+        return await withCheckedContinuation { continuation in
+            Thread {
+                $axTaskLocalAppThreadToken.withValue(AxAppThreadToken(pid: nsApp.processIdentifier, idForDebug: nsApp.idForDebug)) {
+                    let axApp = AXUIElementCreateApplication(pid)
+                    let observer = AXObserver.new(pid, axNotified).orDie()
+                    let subscription = AxSubscription.subscribe(observer, axApp, []).orDie()
+                    continuation.resume(returning: MacApp(nsApp, axApp, observer, subscription, Thread.current))
+                    RunLoop.current.add(NSMachPort(), forMode: .default)
+                    CFRunLoopRun()
+                }
+            }.start()
+        }
     }
 
     /// A collected window's pending jobs, each with a lock of its own, which stayed until the app quit. Every
@@ -665,7 +686,7 @@ final class MacApp: AbstractApp {
     }
 
     @MainActor
-    private func destroy() {
+    func destroy() {
         if !nsApp.isTerminated {
             // The Discord case (see `isGone`): the one record that says LaunchServices lied. Once per app.
             let windowCount = MacWindow.allWindowsMap.values.count(where: { $0.macApp === self })
@@ -833,7 +854,6 @@ extension [UInt32: AxWindow] {
         if let existing = self[id] { return existing }
         // Delay new window detection if mouse is down
         // It helps with apps that allow dragging their tabs out to create new windows
-        // https://github.com/wbsmolen/aerospork/issues/1001
         if isLeftMouseButtonDown { return nil }
 
         if let window = AxWindow.new(windowId: id, axWindow, observer) {
@@ -999,8 +1019,8 @@ func setAxFocus(_ window: some AxUiElementMock) {
 }
 
 func setFrame(_ window: some AxUiElementMock, _ topLeft: CGPoint?, _ size: CGSize?) {
-    // Set size and then the position. The order is important https://github.com/wbsmolen/aerospork/issues/143
-    //                                                        https://github.com/wbsmolen/aerospork/issues/335
+    // Set size and then the position. The order is important: an app may clamp the position to
+    // fit the old size, or the size to fit the old position, so the size is set again at the end.
     if let size { window.set(Ax.sizeAttr, size) }
     if let topLeft { window.set(Ax.topLeftCornerAttr, topLeft) } else { return }
     if let size { window.set(Ax.sizeAttr, size) }

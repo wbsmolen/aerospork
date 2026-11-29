@@ -361,6 +361,16 @@ include::aerospork-volume.adoc[tags=purpose]
 
 include::aerospork-volume.adoc[tags=body]
 
+[#debug-log]
+=== debug-log
+----
+include::aerospork-debug-log.adoc[tags=synopsis]
+----
+include::aerospork-debug-log.adoc[tags=purpose]
+{manpurpose}.
+
+include::aerospork-debug-log.adoc[tags=body]
+
 [#query-commands]
 == Query commands
 
