@@ -106,9 +106,16 @@ With no config of your own, AeroSpork runs the <<default-config,default config>>
   the accordion layout.
 . Press `alt-shift-2` to send the focused window to workspace 2. Press `alt-2` to go there, and
   `alt-1` to go back.
+. Press `alt-shift-enter` to make the focused window trade places with the next one. The focus goes
+  along, so press it again to keep moving the window.
 
-The comments of the default config list every binding that it generates. The menu bar icon shows
-the workspace on each monitor.
+The default config also binds `alt-shift-s` to make a window <<sticky-windows,sticky>>, and
+`alt-shift-minus` and `alt-backtick` to put a window in the <<scratchpad,scratchpad>> and call it up.
+Its comments list every binding that it generates. The menu bar icon shows the workspace on each
+monitor.
+
+You can also drag a tile by its title bar onto another tile to swap the two, and drag the edge of a
+tile to resize it. See <<mouse>>.
 
 [#configuring-aerospork]
 === Make the config yours
@@ -122,7 +129,13 @@ To edit the file by hand instead, copy the default config to your home folder an
 [source,shell]
 ----
 cp /Applications/AeroSpork.app/Contents/Resources/default-config.toml ~/.aerospork.toml
+chmod 600 ~/.aerospork.toml
 ----
+
+A config can hold secrets in `[exec.env-vars]`. A config that AeroSpork creates, from Settings or
+from an import, only your account can read. A copy that you make with `cp` is usually readable by
+every account of the Mac, so the `chmod` makes it private too. AeroSpork does not change the mode
+of a config that exists.
 
 When you save the file, AeroSpork loads it at once. You do not need to restart AeroSpork or run
 `reload-config`.
@@ -1338,7 +1351,7 @@ The two differ where it matters most:
 |`gaps` |`0` on every edge |`inner = 8`, `outer = 8`
 |`mod` |not set: **AeroSpork generates no bindings** |`alt`
 |`workspaces` |not set: no workspace bindings, and no declared workspaces |`1-9`
-|`keys` (or `mode.*.binding`) |empty |a `service` mode
+|`keys` (or `mode.*.binding`) |empty |`swap`, `sticky` and scratchpad bindings, and a `service` mode
 |`monitors`, `on-window` |empty |empty (examples in comments)
 |===
 
