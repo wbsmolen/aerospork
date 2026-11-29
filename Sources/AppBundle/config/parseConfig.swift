@@ -367,14 +367,7 @@ func parseCommandOrCommands(_ raw: TOMLValueConvertible) -> Parsed<[any Command]
                 // name one. Pointing at either alone would be misleading. A `.pair` of backtraces
                 // in the error, or a second "see also" field, is what would fix the message.
                 .emptyRoot,
-                """
-                The config contains:
-                1. usage of 'split' command
-                2. enable-normalization-flatten-containers = true
-                These two settings don't play nicely together. 'split' command has no effect when enable-normalization-flatten-containers is enabled.
-
-                My recommendation: keep the normalizations enabled, and prefer 'join-with' over 'split'.
-                """,
+                "A binding runs 'split' while enable-normalization-flatten-containers is on. \(splitUnderFlattenAdvice)",
             )]
         }
     }

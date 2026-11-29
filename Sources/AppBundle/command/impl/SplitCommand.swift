@@ -1,13 +1,15 @@
 import AppKit
 import Common
 
+/// Why `split` cannot nest a window while flatten normalization is on, and what to do instead. The
+/// run-time error and the config warning say the same thing.
+let splitUnderFlattenAdvice =
+    "'split' nests a window alone in a new container, and enable-normalization-flatten-containers removes such a container at once. Use 'join-with left|down|up|right' to nest it with a neighbour, or set enable-normalization-flatten-containers = false. On a workspace with one window, 'split' still sets the direction the next window opens in."
+
 struct SplitCommand: Command {
     let args: SplitCmdArgs
 
     func run(_ env: CmdEnv, _ io: CmdIo) -> Bool {
-        if config.enableNormalizationFlattenContainers {
-            return io.err("'split' has no effect when 'enable-normalization-flatten-containers' normalization enabled. My recommendation: keep the normalizations enabled, and prefer 'join-with' over 'split'.")
-        }
         guard let target = args.resolveTargetOrReportError(env, io) else { return false }
         guard let window = target.windowOrNil else {
             return io.err(noWindowIsFocused)
@@ -24,7 +26,12 @@ struct SplitCommand: Command {
                     case .opposite: parent.orientation.opposite
                 }
                 if parent.children.count == 1 {
+                    // Under flatten too. There a container with one child is a workspace's root, which
+                    // normalization keeps, so an i3 user's first `split` on a lone window works.
                     parent.changeOrientation(orientation)
+                } else if config.enableNormalizationFlattenContainers {
+                    // The container it would make is flattened by the next refresh, so it would do nothing.
+                    return io.err(splitUnderFlattenAdvice)
                 } else {
                     let data = window.unbindFromParent()
                     let newParent = TilingContainer(

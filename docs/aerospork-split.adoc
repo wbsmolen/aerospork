@@ -18,7 +18,8 @@ aerospork split [-h|--help] [--window-id <window-id>] (horizontal|vertical|oppos
 
 // tag::body[]
 `split` exists only for compatibility with i3. Use `join-with` unless you have a reason not to.
-With https://aerospork.app/docs/guide.html#normalization[`enable-normalization-flatten-containers`] on, `split` fails. `join-with` works with it on.
+With https://aerospork.app/docs/guide.html#normalization[`enable-normalization-flatten-containers`] on, normalization removes a container that holds one window, so `split` fails next to other windows, and its error says what to run instead. `join-with` works with it on.
+On a workspace that holds one window, `split` works with it on too: it sets the direction the next window opens in.
 
 When the parent container of the focused window has more than one child, `split`:
 
@@ -46,7 +47,7 @@ opposite:: The opposite orientation of the parent container.
 // =========================================================== Exit status
 include::util/exit-status.adoc[]
 
-`split` exits 1 with `enable-normalization-flatten-containers` on, when no window is focused, and for a floating window.
+`split` exits 1 when it would nest a window while `enable-normalization-flatten-containers` is on, when no window is focused, and for a floating window.
 
 // =========================================================== Examples
 include::util/conditional-examples-header.adoc[]

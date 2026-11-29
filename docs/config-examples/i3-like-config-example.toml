@@ -3,8 +3,8 @@
 # An i3-like config, written in the v2 spelling ([keys] and [keys.<mode>]).
 #
 # i3 has no normalization, so this config disables it. Normalization removes trees that make
-# no sense, and `split` works only while flatten normalization is off. Try this config with
-# normalization on as well, and use `join-with` in place of `split`.
+# no sense. With flatten normalization on, `split` works only on a workspace with one window.
+# Try this config with normalization on as well, and use `join-with` in place of `split`.
 enable-normalization-flatten-containers = false
 enable-normalization-opposite-orientation-for-nested-containers = false
 
@@ -31,7 +31,7 @@ on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
     alt-shift-l = 'move up'
     alt-shift-semicolon = 'move right'
 
-    # `split` fails while normalization is on. Use 'join-with' then.
+    # With normalization on, `split` next to other windows fails. Use 'join-with' then.
     alt-h = 'split horizontal'
     alt-v = 'split vertical'
 

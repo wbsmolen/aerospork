@@ -520,8 +520,10 @@ Three commands change the tree:
 . xref:commands.adoc#move[move]
 . xref:commands.adoc#join-with[join-with]
 . xref:commands.adoc#split[split], for i3 compatibility. While
-  `enable-normalization-flatten-containers` is on (the built-in default), `split` fails with an
-  error. Use `join-with` instead.
+  `enable-normalization-flatten-containers` is on (the built-in default), `split` works only on a
+  workspace that holds one window, where it sets the direction the next window opens in. Next to
+  other windows it fails, because normalization removes the container that it would make. Use
+  `join-with` there.
 
 [#layouts]
 ==== Layouts
