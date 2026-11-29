@@ -338,6 +338,29 @@ final class ConfigurationViewModel: ObservableObject {
     func refreshLiveMonitors() {
         let rows = loadMonitors()
         if rows != liveMonitors { liveMonitors = rows }
+        let separate = Self.displaysHaveSeparateSpaces(spansDisplays: CFPreferencesCopyAppValue("spans-displays" as CFString, "com.apple.spaces" as CFString))
+        if separate != displaysHaveSeparateSpaces { displaysHaveSeparateSpaces = separate }
+    }
+
+    /// System Settings' "Displays have separate Spaces", which the guide says to turn off. Read here,
+    /// on a load or a screen change, never in a pane body.
+    @Published private(set) var displaysHaveSeparateSpaces = false
+
+    /// macOS stores the setting inverted, as `spans-displays` in `com.apple.spaces`, and leaves it
+    /// unset on a new Mac, where it is on. `CFPreferencesCopyAppValue` only reads.
+    nonisolated static func displaysHaveSeparateSpaces(spansDisplays: Any?) -> Bool {
+        (spansDisplays as? Bool) != true
+    }
+
+    /// The monitors whose hidden windows `hideSpot` can only park where another monitor shows them:
+    /// no bottom corner or side edge is free for a window as large as the monitor, the largest a
+    /// tile gets. A smaller window fits wherever that one does.
+    nonisolated static func monitorsThatShowHiddenWindows(_ rows: [MonitorRow]) -> [MonitorRow] {
+        func rect(_ r: CGRect) -> Rect { Rect(topLeftX: r.minX, topLeftY: r.minY, width: r.width, height: r.height) }
+        return rows.filter { row in
+            let others = rows.filter { $0.id != row.id }.map { rect($0.rect) }
+            return bestHideSpot(for: row.rect.size, on: rect(row.rect), otherMonitors: others, sliver: 1).overlap > 0
+        }
     }
 
     /// "Open in…" can create the first config, so the path is read again after it.
