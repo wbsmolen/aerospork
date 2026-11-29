@@ -69,6 +69,9 @@ final class EventBroadcaster {
     /// The sorted window ids of each workspace at the last diff. nil while no subscriber asks for
     /// `workspace-windows-changed`, because building it walks every window.
     private var lastMembership: [String: [UInt32]]? = nil
+    /// The layout fields of each window at the last diff, by id. nil while no subscriber asks for
+    /// `window-layout-changed`, for the same reason.
+    private var lastLayouts: [UInt32: [String: Json]]? = nil
     private let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes, .sortedKeys] // one line per event
@@ -76,6 +79,7 @@ final class EventBroadcaster {
     }()
 
     var tracksMembership: Bool { lastMembership != nil }
+    var tracksLayouts: Bool { lastLayouts != nil }
 
     /// Registers `subscriber` and queues the snapshot as its first frame, in one main-actor step, so no event
     /// falls between the two. false when `maxSubscribers` are connected already.
@@ -83,6 +87,7 @@ final class EventBroadcaster {
         guard subscribers.count < Self.maxSubscribers else { return false }
         subscribers.append(subscriber)
         if subscriber.events.contains(.workspaceWindowsChanged), lastMembership == nil { lastMembership = currentMembership() }
+        if subscriber.events.contains(.windowLayoutChanged), lastLayouts == nil { lastLayouts = currentLayouts(workspaceWindows()) }
         _ = subscriber.enqueue(serverAnswer(ExitCode.success, stdout: encode(snapshot())))
         return true
     }
@@ -90,6 +95,7 @@ final class EventBroadcaster {
     func remove(_ subscriber: Subscriber) {
         subscribers.removeAll { $0 === subscriber }
         if !subscribers.contains(where: { $0.events.contains(.workspaceWindowsChanged) }) { lastMembership = nil }
+        if !subscribers.contains(where: { $0.events.contains(.windowLayoutChanged) }) { lastLayouts = nil }
     }
 
     /// Ends every stream, each with `answer` as its last frame.
@@ -97,6 +103,7 @@ final class EventBroadcaster {
         let all = subscribers
         subscribers = []
         lastMembership = nil
+        lastLayouts = nil
         for subscriber in all { subscriber.close(with: answer) }
     }
 
@@ -117,19 +124,45 @@ final class EventBroadcaster {
         }
     }
 
-    /// One `workspace-windows-changed` for each workspace whose windows differ from the last call. Called once
-    /// per refresh and per session; returns at once while nobody asks for the event.
-    func emitWorkspaceWindowsChanges() {
-        guard let before = lastMembership else { return }
-        let after = currentMembership()
-        lastMembership = after
-        for name in changedWorkspaces(from: before, to: after) {
-            emit(.workspaceWindowsChanged, ["workspace": .string(name), "windows": windowsJson(Workspace.existing(byName: name))])
+    /// One `workspace-windows-changed` for each workspace whose windows differ from the last call, and one
+    /// `window-layout-changed` for each window that stayed on a workspace and whose layout fields differ. Called once
+    /// per refresh and per session; returns at once while nobody asks for either event.
+    func emitWindowChanges() {
+        if let before = lastMembership {
+            let after = currentMembership()
+            lastMembership = after
+            for name in changedWorkspaces(from: before, to: after) {
+                emit(.workspaceWindowsChanged, ["workspace": .string(name), "windows": windowsJson(Workspace.existing(byName: name))])
+            }
+        }
+        if let before = lastLayouts {
+            let windows = workspaceWindows().sorted { $0.windowId < $1.windowId }
+            let after = currentLayouts(windows)
+            lastLayouts = after
+            // A window that came or went is `window-detected` and `workspace-windows-changed` news, not this.
+            for window in windows {
+                guard let old = before[window.windowId], let new = after[window.windowId], old != new else { continue }
+                emit(.windowLayoutChanged, new.merging([
+                    "window-id": .uint32(window.windowId),
+                    "workspace": window.nodeWorkspace.map { .string($0.name) } ?? .null,
+                ]) { $1 })
+            }
         }
     }
 
     private func currentMembership() -> [String: [UInt32]] {
         Workspace.all.reduce(into: [:]) { $0[$1.name] = $1.allLeafWindowsRecursive.map(\.windowId).sorted() }
+    }
+
+    private func workspaceWindows() -> [Window] { Workspace.all.flatMap(\.allLeafWindowsRecursive) }
+
+    /// Spelled by the format variables of the same names, so the event and `list-windows` never disagree.
+    private func currentLayouts(_ windows: [Window]) -> [UInt32: [String: Json]] {
+        windows.reduce(into: [:]) { result, window in
+            result[window.windowId] = windowLayoutVars.reduce(into: [:]) { fields, name in
+                fields[name] = name.expandFormatVar(obj: .window(window: window, title: "")).getOrNil()
+            }
+        }
     }
 
     private func encode(_ object: [String: Json]) -> String {
@@ -163,6 +196,10 @@ final class EventBroadcaster {
         ]
     }
 }
+
+private let windowLayoutVars = [
+    FormatVar.WindowFormatVar.windowLayout, .windowOrientation, .windowIsFloating, .windowIsSticky,
+].map(\.rawValue)
 
 /// The workspaces whose windows differ between two memberships, sorted. A workspace missing from one side has
 /// no windows there.

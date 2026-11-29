@@ -100,8 +100,10 @@ frames, written on a dispatch queue of its own. A full queue or a failed write d
 the server keeps at most 16 subscribers. The frame timeout stays on every write, and the wait for the
 client to hang up has none. The CLI reads a stream with no reply timeout. A disabled server refuses
 `subscribe`, and `enable off` ends every stream with a last failure answer that says why. Every emit
-site passes its payload as an autoclosure behind a subscriber check, and the per-workspace window
-diff keeps no state, and walks no window, while no subscriber asks for `workspace-windows-changed`.
+site passes its payload as an autoclosure behind a subscriber check. The per-workspace window diff
+keeps no state, and walks no window, while no subscriber asks for `workspace-windows-changed`, and
+the per-window layout diff does the same for `window-layout-changed`. A new event or field stays in
+`"version": 1`, and the page tells readers to skip what they do not know.
 
 **Reason.** A stream inside a session would hold `sessionGate` for as long as it stays connected,
 and every other session would wait behind it. A server that waited on a slow client would grow its

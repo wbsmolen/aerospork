@@ -33,7 +33,7 @@ include::util/conditional-options-header.adoc[]
 include::util/conditional-arguments-header.adoc[]
 
 <event>...::
-The events to print: one or more of `focus-changed`, `focused-workspace-changed`, `focused-monitor-changed`, `mode-changed`, `window-detected` and `workspace-windows-changed`.
+The events to print: one or more of `focus-changed`, `focused-workspace-changed`, `focused-monitor-changed`, `mode-changed`, `window-detected`, `workspace-windows-changed` and `window-layout-changed`.
 
 // =========================================================== Output
 ifndef::env-site[]
@@ -47,7 +47,7 @@ endif::[]
 Each line is one JSON object.
 Its `event` field names it, and its `version` field is `1`.
 The version changes only when a field changes in a way that breaks a reader, so check it before you read the other fields.
-A field can be added to an event in the same version.
+A field can be added to an event in the same version, and so can a new event, which `--all` prints: skip a field or an event that you do not know.
 Fields that name a monitor, a window or a mode are `null` when there is none.
 `monitor-id` counts from 1, like `%{monitor-id}` in aerospork-list-monitors(1).
 
@@ -88,6 +88,11 @@ Fields: `window-id`, `app-name`, `app-bundle-id`, `workspace` (where the rules l
 A window came to or left a workspace: it opened, closed, moved or was minimized.
 One event for each workspace that changed.
 Fields: `workspace`, `windows` (all the windows the workspace has now).
+
+`window-layout-changed`::
+A window on a workspace changed its layout: it was tiled or floated, made sticky or not, or its container changed layout or orientation.
+One event for each window that changed. A window that opens, closes or moves to another workspace with the same layout sends none.
+Fields: `window-id`, `workspace`, and the values that `aerospork list-windows` prints for `%{window-layout}`, `%{window-orientation}`, `%{window-is-floating}` and `%{window-is-sticky}`, under those names: `window-layout`, `window-orientation`, `window-is-floating` and `window-is-sticky`.
 
 The focus events fire when the `on-focus-changed`, `on-focused-workspace-changed` and `on-focused-monitor-changed` callbacks would.
 `mode-changed` fires on every change of binding mode, including one that an `on-mode-changed` callback makes, which does not run that callback again.

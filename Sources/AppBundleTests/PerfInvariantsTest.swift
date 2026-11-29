@@ -71,8 +71,9 @@ final class PerfInvariantsTest: XCTestCase {
         assertFalse(evaluated)
 
         TestWindow.new(id: 8101, parent: focus.workspace.rootTilingContainer)
-        events.emitWorkspaceWindowsChanges()
+        events.emitWindowChanges()
         assertFalse(events.tracksMembership)
+        assertFalse(events.tracksLayouts)
     }
 
     // The fourth property -- "the setFrame no-op guard actually skips AX writes when the frame

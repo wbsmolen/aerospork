@@ -46,4 +46,5 @@ public enum SubscribeEvent: String, CaseIterable, Equatable, Sendable {
     case modeChanged = "mode-changed"
     case windowDetected = "window-detected"
     case workspaceWindowsChanged = "workspace-windows-changed"
+    case windowLayoutChanged = "window-layout-changed"
 }

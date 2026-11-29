@@ -143,7 +143,7 @@ aerospork -h;
     ;
 <output_format> ::= {{{ true }}};
 
-<subscribe_event> ::= focus-changed|focused-workspace-changed|focused-monitor-changed|mode-changed|window-detected|workspace-windows-changed;
+<subscribe_event> ::= focus-changed|focused-workspace-changed|focused-monitor-changed|mode-changed|window-detected|workspace-windows-changed|window-layout-changed;
 
 <app_bundle_id> ::= {{{ aerospork list-apps --format '%{app-bundle-id}%{tab}%{app-name}' }}};
 <pid> ::= {{{ aerospork list-apps --format '%{app-pid}%{tab}%{app-name}' }}};
