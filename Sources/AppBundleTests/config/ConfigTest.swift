@@ -512,6 +512,9 @@ final class ConfigTest: XCTestCase {
         # a comment that must survive
         start-at-login = false
         accordion-padding = 30
+        mod = "alt"  # double quotes and a note
+        workspaces = ["1-3", { name = "docs", key = "o" }]
+        on-mode-changed = "exec-and-forget echo $AEROSPORK_MODE"
 
         [gaps]
             inner.horizontal = 10
@@ -537,6 +540,12 @@ final class ConfigTest: XCTestCase {
         let vm = ConfigurationViewModel()
         vm.markLoaded() // nothing edited
         assertEquals(ConfigurationWriter.render(baseText: Self.lossyConfigSample, from: vm), Self.lossyConfigSample)
+
+        // And loaded from that text, so every lossy row is in the view model.
+        let loaded = ConfigurationViewModel()
+        loaded.load(fromText: Self.lossyConfigSample)
+        assertEquals(ConfigurationWriter.render(baseText: Self.lossyConfigSample, from: loaded), Self.lossyConfigSample)
+        assertNil(ConfigurationWriter.refusal(rendered: Self.lossyConfigSample, base: Self.lossyConfigSample, from: loaded))
     }
 
     /// The same invariant, on a file that ends with a newline.

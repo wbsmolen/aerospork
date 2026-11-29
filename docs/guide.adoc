@@ -283,7 +283,8 @@ To do the same in the Settings window:
 . Open the Settings window, and select the Window Rules pane.
 . Click the add button below the list.
 . Click "Choose app…", and select the app.
-. Set what the rule does: the workspace to move the window to, or Float or Tile.
+. Set what the rule does: Float or Tile, fullscreen, sticky, and the workspace, monitor or
+  scratchpad to move the window to.
 
 To match by app name, window title or workspace, see <<on-window-detected-callback>>.
 
@@ -1208,9 +1209,12 @@ name, in lower case (`dev` gives `mod-d`). `workspaces` accepts a range, a list,
   wins, so you can replace any generated binding. `[mode.*.binding]` adds to both.
 * Without `mod`, AeroSpork generates no bindings, and you bind everything yourself.
 * Two workspaces whose names start with the same character (`workspaces = ['dev', 'docs']`) are an
-  error, because AeroSpork would generate the same key twice. A name whose first character has no
-  key on the keyboard (a non-Latin script, for example) is an error too. Rename the workspace, or
-  bind it yourself in `[keys]`.
+  error, because AeroSpork would generate the same key twice. So is a workspace whose first
+  character is a key that `mod` already uses, such as `h`. A name whose first character has no key
+  on the keyboard (a non-Latin script, for example) is an error too. Rename the workspace, or give it
+  a key of its own with an entry that names both:
+  `workspaces = ['dev', { name = 'docs', key = 'o' }]` gives `docs` the bindings `mod-o` and
+  `mod-shift-o`. A range takes no such entry.
 
 xref:commands.adoc#config[`aerospork config`] reads the loaded config. For example,
 `aerospork config --get mode.main.binding --json` prints every binding of `main`, the generated

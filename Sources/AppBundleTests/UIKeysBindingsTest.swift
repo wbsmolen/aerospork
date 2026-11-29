@@ -295,6 +295,20 @@ final class UIKeysBindingsTest: XCTestCase {
         assertNil(vm.existingBinding(mode: mainModeId, key: "alt-enter", ignoring: rowId(vm, mainModeId, "alt-enter")))
     }
 
+    // MARK: - A shortcut another app took
+
+    /// The marker reads what registration recorded, as of the last load or save.
+    func testATakenShortcutIsReportedForItsMode() {
+        let saved = hotkeysNotRegistered
+        defer { hotkeysNotRegistered = saved }
+        hotkeysNotRegistered = [mainModeId: ["alt-enter"]]
+        let vm = loaded()
+        assertEquals(vm.unregisteredHotkeys[mainModeId], ["alt-enter"])
+        hotkeysNotRegistered = [:]
+        vm.refreshUnregisteredHotkeys()
+        assertEquals(vm.unregisteredHotkeys, [:])
+    }
+
     // MARK: - Mode picker sizing
 
     /// A segmented control's width is the sum of its segments and cannot shrink below that; past

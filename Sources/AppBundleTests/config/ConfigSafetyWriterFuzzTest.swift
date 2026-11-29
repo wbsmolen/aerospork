@@ -44,6 +44,8 @@ final class ConfigSafetyWriterFuzzTest: XCTestCase {
         testNoOpRenderIsByteIdentical()
         testScalarEditPreservesEverythingElse()
         testCallbackEditPreservesEverythingElse()
+        testGeneratorEditPreservesEverythingElse()
+        testGeneratorRemovalPreservesEverythingElse()
         testGapsEditPreservesEverythingElse()
         testBindingEditPreservesEverythingElse()
         testBindingRemovalPreservesEverythingElse()
@@ -81,6 +83,21 @@ final class ConfigSafetyWriterFuzzTest: XCTestCase {
     func testCallbackEditPreservesEverythingElse() {
         forEachEdit(["on-focus-changed"], isEdited: { section, line in section.isEmpty && line.hasPrefix("on-focus-changed") }) {
             $0.settings.callbacks.onFocusChanged = [.init(command: "focus left")]
+        }
+    }
+
+    /// A modifier and a workspace with a key of its own: the two lines Keys edits, set or added.
+    func testGeneratorEditPreservesEverythingElse() {
+        forEachEdit(["mod", "workspaces"], isEdited: { section, line in section.isEmpty && (line.hasPrefix("mod") || line.hasPrefix("workspaces")) }) {
+            $0.settings.generator.mod = "ctrl-alt"
+            $0.settings.generator.workspaces.append(.init(name: "zed", key: "f1"))
+        }
+    }
+
+    /// No modifier is no `mod` line.
+    func testGeneratorRemovalPreservesEverythingElse() {
+        forEachEdit(["mod"], isEdited: { section, line in section.isEmpty && line.hasPrefix("mod") }) {
+            $0.settings.generator.mod = ""
         }
     }
 
@@ -298,6 +315,12 @@ final class ConfigSafetyWriterFuzzTest: XCTestCase {
         "exec-on-workspace-change = []", // deprecated but loadable
         "gaps.inner.horizontal = 5", // dotted spelling of a rewritten section
         "exec = { inherit-env-vars = false }", // inline spelling of a rewritten section
+        "mod = 'alt'",
+        "mod = \"cmd\" # a note",
+        "workspaces = '1-3'",
+        "workspaces = [\"1-3\", 'dev', { name = 'docs', key = 'o' }]",
+        "workspaces = [\n  '1-3',\n  'web',\n]", // multi-line array
+        "on-mode-changed = 'exec-and-forget echo $AEROSPORK_MODE'",
         "# a comment",
         "   # an indented comment",
         "",

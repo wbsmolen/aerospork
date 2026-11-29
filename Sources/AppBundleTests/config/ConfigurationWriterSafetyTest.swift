@@ -172,6 +172,9 @@ final class ConfigurationWriterSafetyTest: XCTestCase {
             ("a rule", { $0.settings.windowRules.append(.init(appId: "com.example.app", run: "layout floating")) }),
             ("a binding", { $0.addBinding(mode: mainModeId, key: "alt-f13", command: "focus left") }),
             ("a named mode", { $0.addBinding(mode: "resize", key: "esc", command: "mode main") }),
+            ("the modifier", { $0.settings.generator.mod = "cmd" }),
+            ("the workspaces", { $0.settings.generator.workspaces.append(.init(name: "web")) }),
+            ("a mode callback", { $0.settings.callbacks.onModeChanged = [.init(command: "exec-and-forget echo $AEROSPORK_MODE")] }),
         ]
         for (name, edit) in edits {
             let (refusal, out) = save(text, edit)
@@ -382,7 +385,7 @@ final class ConfigurationWriterSafetyTest: XCTestCase {
     /// them has to survive being written and read back.
     func testEveryScalarKeyRoundTrips() {
         let table = ConfigurationViewModel.Settings.scalarKeys
-        assertEquals(table.count, 15)
+        assertEquals(table.count, 18)
         assertEquals(Set(table.map(\.key)).count, table.count)
         XCTAssertTrue(Set(table.map(\.key)).isSubset(of: configParserKeys))
 
@@ -402,6 +405,9 @@ final class ConfigurationWriterSafetyTest: XCTestCase {
         edited.callbacks.onFocusChanged = [.init(command: "focus right")]
         edited.callbacks.onFocusedWorkspaceChanged = [.init(command: "focus up")]
         edited.callbacks.onFocusedMonitorChanged = [.init(command: "focus down")]
+        edited.callbacks.onModeChanged = [.init(command: "exec-and-forget echo $AEROSPORK_MODE")]
+        edited.generator.mod = "ctrl-alt"
+        edited.generator.workspaces = [.init(name: "1-3"), .init(name: "dev"), .init(name: "docs", key: "o")]
 
         let vm = ConfigurationViewModel()
         vm.markLoaded()

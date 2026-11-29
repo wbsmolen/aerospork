@@ -17,6 +17,7 @@ struct WorkspacesMonitorsTab: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            arrangementWarnings
             monitors
             Divider()
             assignments
@@ -49,6 +50,38 @@ struct WorkspacesMonitorsTab: View {
               let main = viewModel.liveMonitors.first(where: \.isMain) ?? viewModel.liveMonitors.first
         else { return }
         selectedMonitorToken = main.uuid ?? main.name
+    }
+
+    // MARK: - Arrangement warnings
+
+    /// Two things about the displays that AeroSpork can't fix and the user can, each named with where
+    /// to fix it. Both last as long as the setting does, so they are banners and not dismissible.
+    @ViewBuilder private var arrangementWarnings: some View {
+        let monitors = viewModel.liveMonitors
+        let leaking = ConfigurationViewModel.monitorsThatShowHiddenWindows(monitors)
+        if !leaking.isEmpty {
+            let names = ListFormatter.localizedString(byJoining: leaking.map { "\($0.position) (\($0.name))" })
+            Banner(
+                "Windows of hidden workspaces show on other monitors: "
+                    + (leaking.count == 1 ? "monitor \(names) has" : "monitors \(names) have")
+                    + " no free bottom corner or side to park them past. "
+                    + "In System Settings > Displays, drag \(leaking.count == 1 ? "it" : "them") so that one bottom corner or one side touches no other monitor.",
+                kind: .warning,
+                action: (title: "Open Displays Settings…", run: { Self.openSystemSettings("com.apple.Displays-Settings.extension") }),
+            )
+        }
+        if monitors.count > 1, viewModel.displaysHaveSeparateSpaces {
+            Banner(
+                "“Displays have separate Spaces” is on, so focus can land on the wrong window and windows move between monitors unreliably. "
+                    + "Turn it off in System Settings > Desktop & Dock, then log out and in again.",
+                kind: .warning,
+                action: (title: "Open Desktop & Dock Settings…", run: { Self.openSystemSettings("com.apple.Desktop-Settings.extension") }),
+            )
+        }
+    }
+
+    private static func openSystemSettings(_ pane: String) {
+        if let url = URL(string: "x-apple.systempreferences:\(pane)") { NSWorkspace.shared.open(url) }
     }
 
     // MARK: - Connected monitors

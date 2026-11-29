@@ -25,7 +25,9 @@ final class ConfigurationViewModel: ObservableObject {
     }
 
     /// What the panes edit. Everything a save can write lives here.
-    @Published var settings = Settings()
+    @Published var settings = Settings() {
+        didSet { if settings.generator != oldValue.generator { refreshDefinedWorkspaces() } }
+    }
 
     /// Snapshot of what was loaded, so the writer can tell a real edit from an untouched section.
     /// `settings` is a lossy projection of the config (per-monitor gaps collapse to their default,
@@ -54,10 +56,85 @@ final class ConfigurationViewModel: ObservableObject {
     /// save write all of them back as lines -- re-materializing exactly the boilerplate config v2
     /// exists to delete. The tab still shows them, because a Keys tab that hides 78 live bindings is
     /// lying about what the keyboard does.
-    @Published private(set) var inheritedBindings: [InheritedBinding] = []
+    ///
+    /// Read from `settings.generator`, so they follow the modifier picker and the workspace list as
+    /// the user edits them, before anything is saved.
+    var inheritedBindings: [InheritedBinding] { generatorReading.bindings }
+
+    /// Why `mod` and `workspaces`, as the Keys pane has them now, would not load, each with the way
+    /// out. Empty when they would.
+    var generatorProblems: [String] { generatorReading.problems }
 
     /// Every workspace name `workspaces` defines, ranges expanded, in config order.
     @Published var definedWorkspaces: [String] = []
+    /// `persistent-workspaces` as loaded. No pane edits it, so it is read once per load.
+    private var persistentWorkspaceNames: [String] = []
+
+    private func refreshDefinedWorkspaces() {
+        let names = generatorReading.workspaces.map(\.name) + persistentWorkspaceNames
+        if names != definedWorkspaces { definedWorkspaces = names }
+    }
+
+    private struct GeneratorReading {
+        let generator: Settings.Generator
+        let keyMappingPreset: String
+        let workspaces: [DeclaredWorkspace]
+        let bindings: [InheritedBinding]
+        let problems: [String]
+    }
+
+    /// Bodies read this several times per pass, and it only changes with the pane's two controls.
+    private var generatorCache: GeneratorReading?
+
+    private var generatorReading: GeneratorReading {
+        if let generatorCache, generatorCache.generator == settings.generator, generatorCache.keyMappingPreset == settings.keyMappingPreset {
+            return generatorCache
+        }
+        let reading = Self.read(settings.generator, keyMappingPreset: settings.keyMappingPreset)
+        generatorCache = reading
+        return reading
+    }
+
+    /// Through the parser's own functions, so the pane cannot show a set of generated bindings, or a
+    /// verdict, that differs from what loading the file would give.
+    private static func read(_ generator: Settings.Generator, keyMappingPreset: String) -> GeneratorReading {
+        var errors: [TomlParseError] = []
+        let workspaces = generator.workspaces.flatMap { row -> [DeclaredWorkspace] in
+            let name = row.name.trimmingCharacters(in: .whitespaces)
+            let key = row.key.trimmingCharacters(in: .whitespaces)
+            guard !name.isEmpty else { return [] }
+            guard !key.isEmpty else { return parseDeclaredWorkspaces(name, .emptyRoot, &errors) }
+            let entry = TOMLTable()
+            entry["name"] = name
+            entry["key"] = key
+            return parseDeclaredWorkspaces(entry, .emptyRoot, &errors)
+        }
+        var problems = errors.map { error in
+            switch error {
+                case .semantic(_, let message), .deprecation(_, let message): "\(message). Change it in the workspace list."
+                case .syntax(let message): message
+            }
+        }
+        let mod = generator.mod
+        guard !mod.isEmpty else { return GeneratorReading(generator: generator, keyMappingPreset: keyMappingPreset, workspaces: workspaces, bindings: [], problems: problems) }
+        let keys = KeyMapping(preset: KeyMapping.Preset(rawValue: keyMappingPreset) ?? .qwerty, rawKeyNotationToKeyCode: config.keyMapping.customKeyNotations).resolve()
+        for workspace in workspaces {
+            guard let key = workspace.key, keys[key] == nil else { continue }
+            problems.append("“\(workspace.name)” would be reached by \(key), which is not a key on this keyboard layout. Give it a key of its own, or rename it.")
+        }
+        for clash in generatedKeyClashes(mod: mod, workspaces: workspaces) {
+            let names = clash.commands.filter { $0.hasPrefix("workspace ") }.map { String($0.dropFirst("workspace ".count)) }
+            guard !names.isEmpty else { continue } // the `shift` twin of a clash already named
+            let shortcut = KeyNotation.pretty(clash.notation)
+            let others = clash.commands.filter { !$0.hasPrefix("workspace ") }
+            problems.append(others.isEmpty
+                ? "\(names.map { "“\($0)”" }.joined(separator: " and ")) would share \(shortcut), so the config can't load. Rename one, or give one a key of its own."
+                : "“\(names[0])” would take \(shortcut), which mod already uses for \(others[0]), so the config can't load. Rename it, or give it a key of its own.")
+        }
+        let bindings = generatedBindingsV2(mod: mod, workspaces: workspaces)
+            .map { InheritedBinding(mode: mainModeId, key: $0.notation, command: $0.command, origin: .generated) }
+        return GeneratorReading(generator: generator, keyMappingPreset: keyMappingPreset, workspaces: workspaces, bindings: bindings, problems: problems)
+    }
     @Published var liveMonitors: [MonitorRow] = []
 
     // Raw TOML editor -- the guarantee that nothing in the config is unreachable from the GUI.
@@ -92,6 +169,14 @@ final class ConfigurationViewModel: ObservableObject {
     var rawTomlApplyRequested = false
 
     @Published var errorMessage: String?
+
+    /// `hotkeysNotRegistered` as of the last load or save: the keys another app took. Copied, not
+    /// read live, so a pane body never reads app state that nothing publishes.
+    @Published private(set) var unregisteredHotkeys: [String: Set<String>] = [:]
+
+    func refreshUnregisteredHotkeys() {
+        if unregisteredHotkeys != hotkeysNotRegistered { unregisteredHotkeys = hotkeysNotRegistered }
+    }
 
     /// Set by the menu's "Show config error…" before it opens Settings. Static, because the view
     /// model does not exist until the window first opens. Taken by the next load, or through
@@ -190,6 +275,15 @@ final class ConfigurationViewModel: ObservableObject {
         let id = UUID()
         var command: String
         static func == (a: CommandRow, b: CommandRow) -> Bool { a.command == b.command }
+    }
+
+    /// One entry of `workspaces`: a name or a range, and the key a name is reached by when it is not
+    /// its first character. Empty `key` is the first character.
+    struct WorkspaceRow: Identifiable, Equatable {
+        let id = UUID()
+        var name: String
+        var key = ""
+        static func == (a: WorkspaceRow, b: WorkspaceRow) -> Bool { a.name == b.name && a.key == b.key }
     }
 
     struct EnvVarRow: Identifiable, Equatable {
@@ -338,6 +432,29 @@ final class ConfigurationViewModel: ObservableObject {
     func refreshLiveMonitors() {
         let rows = loadMonitors()
         if rows != liveMonitors { liveMonitors = rows }
+        let separate = Self.displaysHaveSeparateSpaces(spansDisplays: CFPreferencesCopyAppValue("spans-displays" as CFString, "com.apple.spaces" as CFString))
+        if separate != displaysHaveSeparateSpaces { displaysHaveSeparateSpaces = separate }
+    }
+
+    /// System Settings' "Displays have separate Spaces", which the guide says to turn off. Read here,
+    /// on a load or a screen change, never in a pane body.
+    @Published private(set) var displaysHaveSeparateSpaces = false
+
+    /// macOS stores the setting inverted, as `spans-displays` in `com.apple.spaces`, and leaves it
+    /// unset on a new Mac, where it is on. `CFPreferencesCopyAppValue` only reads.
+    nonisolated static func displaysHaveSeparateSpaces(spansDisplays: Any?) -> Bool {
+        (spansDisplays as? Bool) != true
+    }
+
+    /// The monitors whose hidden windows `hideSpot` can only park where another monitor shows them:
+    /// no bottom corner or side edge is free for a window as large as the monitor, the largest a
+    /// tile gets. A smaller window fits wherever that one does.
+    nonisolated static func monitorsThatShowHiddenWindows(_ rows: [MonitorRow]) -> [MonitorRow] {
+        func rect(_ r: CGRect) -> Rect { Rect(topLeftX: r.minX, topLeftY: r.minY, width: r.width, height: r.height) }
+        return rows.filter { row in
+            let others = rows.filter { $0.id != row.id }.map { rect($0.rect) }
+            return bestHideSpot(for: row.rect.size, on: rect(row.rect), otherMonitors: others, sliver: 1).overlap > 0
+        }
     }
 
     /// "Open in…" can create the first config, so the path is read again after it.
@@ -372,7 +489,11 @@ final class ConfigurationViewModel: ObservableObject {
     private func adopt(_ text: String, _ config: Config) {
         errorMessage = nil
         let table = try? TOMLTable(string: text)
+        // Before `settings`, whose observer reads it. Both spellings declare workspaces the runtime
+        // keeps alive; see `Config.persistentWorkspaces`.
+        persistentWorkspaceNames = workspaceNames(table, "persistent-workspaces")
         settings = Settings(config: config, table: table)
+        refreshDefinedWorkspaces()
         gapsHavePerMonitorOverrides = [
             config.gaps.inner.horizontal,
             config.gaps.inner.vertical,
@@ -385,9 +506,7 @@ final class ConfigurationViewModel: ObservableObject {
         }
         rawToml = text
         rawTomlIsTheFile = true
-        // Both spellings declare workspaces the runtime keeps alive; see `Config.persistentWorkspaces`.
-        definedWorkspaces = workspaceNames(table, "workspaces") + workspaceNames(table, "persistent-workspaces")
-        inheritedBindings = loadInheritedBindings(table)
+        refreshUnregisteredHotkeys()
         markLoaded()
         loadGeneration &+= 1
     }
@@ -416,18 +535,6 @@ final class ConfigurationViewModel: ObservableObject {
                 rect: CGRect(x: monitor.rect.minX, y: monitor.rect.minY, width: monitor.rect.width, height: monitor.rect.height),
             )
         }
-    }
-
-    /// Everything bound that the writer does NOT manage: the bindings `mod` + `workspaces` generate,
-    /// which exist nowhere in the file and so have no lines to round-trip against. Empty for a v1
-    /// config. (`[keys]` used to be listed here too, back when the writer only understood
-    /// `[mode.*.binding]`; it is editable in place now and belongs to `loadBindings`.)
-    private func loadInheritedBindings(_ table: TOMLTable?) -> [InheritedBinding] {
-        guard let table, isConfigV2(table), let mod = table["mod"]?.string else { return [] }
-        // Same function the parser and the migration collapser use, so the tab cannot show a set of
-        // generated bindings that differs from the set actually registered.
-        return generatedBindingsV2(mod: mod, workspaces: workspaceNames(table, "workspaces"))
-            .map { InheritedBinding(mode: mainModeId, key: $0.notation, command: $0.command, origin: .generated) }
     }
 
     /// The parser's own reading, so the tab and the keyboard cannot disagree about which workspace keys
@@ -725,6 +832,8 @@ final class ConfigurationViewModel: ObservableObject {
         // The first save creates the config, and the watcher stays quiet for the app's own write, so
         // nothing else would move General and Raw TOML off the bundled default's path.
         refreshConfigPath()
+        // The save applied the config, which registered the keys again.
+        refreshUnregisteredHotkeys()
         if rawTomlApplyRequested { return load(fromText: rendered) }
         rawToml = rendered
         let rulesOnDisk = loaded.windowRules
@@ -779,6 +888,7 @@ extension ConfigurationViewModel {
             var onFocusChanged: [CommandRow] = []
             var onFocusedWorkspaceChanged: [CommandRow] = []
             var onFocusedMonitorChanged: [CommandRow] = []
+            var onModeChanged: [CommandRow] = []
         }
 
         struct Exec: Equatable {
@@ -786,7 +896,16 @@ extension ConfigurationViewModel {
             var envVars: [EnvVarRow] = []
         }
 
+        /// `mod` and `workspaces`, the two keys that generate most of the keymap. Empty `mod` is no
+        /// `mod` line, which generates nothing.
+        struct Generator: Equatable {
+            var mod = ""
+            /// As written: a range stays one row, so a save writes `1-9` back, not nine names.
+            var workspaces: [WorkspaceRow] = []
+        }
+
         var general = General()
+        var generator = Generator()
         var gaps = Gaps()
         var modes: [ModeBindings] = []
         var assignments: [WorkspaceAssignmentRow] = []
@@ -802,10 +921,11 @@ extension ConfigurationViewModel {
         let key: String
         let load: @MainActor (inout Settings, Config, TOMLTable?) -> Void
         /// The value as TOML. This is what gets compared, rather than the value, so a blank command
-        /// row someone has only just added does not count as an edit of that key.
-        let literal: @MainActor (Settings) -> String
+        /// row someone has only just added does not count as an edit of that key. Nil is no line:
+        /// the writer removes the key.
+        let literal: @MainActor (Settings) -> String?
 
-        @MainActor init<T>(_ key: String, _ path: WritableKeyPath<Settings, T>, _ read: @escaping (Config, TOMLTable?) -> T, _ literal: @escaping @MainActor (T) -> String) {
+        @MainActor init<T>(_ key: String, _ path: WritableKeyPath<Settings, T>, _ read: @escaping (Config, TOMLTable?) -> T, _ literal: @escaping @MainActor (T) -> String?) {
             self.key = key
             load = { $0[keyPath: path] = read($1, $2) }
             self.literal = { literal($0[keyPath: path]) }
@@ -824,6 +944,32 @@ extension ConfigurationViewModel {
 
         @MainActor static func commands(_ key: String, _ path: WritableKeyPath<Settings, [CommandRow]>) -> ScalarKey {
             ScalarKey(key, path, { _, table in commandRows(table?[key]) }) { ConfigurationWriter.tomlArray($0.map(\.command).filter { !$0.isEmpty }) }
+        }
+
+        /// The rows as written, a nested list flattened. A save rewrites the line only when they change.
+        private static func workspaceRows(_ value: TOMLValueConvertible?) -> [WorkspaceRow] {
+            guard let value else { return [] }
+            if let array = value.array { return array.flatMap { workspaceRows($0) } }
+            if let entry = value.table { return [WorkspaceRow(name: entry["name"]?.string ?? "", key: entry["key"]?.string ?? "")] }
+            return (value.string ?? value.int.map(String.init)).map { [WorkspaceRow(name: $0)] } ?? []
+        }
+
+        /// One bare entry stays a bare string, the spelling the shipped default uses. No entries is no line.
+        @MainActor static func workspacesLiteral(_ rows: [WorkspaceRow]) -> String? {
+            let rows = rows
+                .map { WorkspaceRow(name: $0.name.trimmingCharacters(in: .whitespaces), key: $0.key.trimmingCharacters(in: .whitespaces)) }
+                .filter { !$0.name.isEmpty }
+            let items = rows.map { row in
+                let name = ConfigurationWriter.escapedLiteral(row.name)
+                return row.key.isEmpty ? name : "{ name = \(name), key = \(ConfigurationWriter.escapedLiteral(row.key)) }"
+            }
+            if items.isEmpty { return nil }
+            return items.count == 1 && rows[0].key.isEmpty ? items[0] : "[" + items.joined(separator: ", ") + "]"
+        }
+
+        @MainActor static let workspaces = ScalarKey("workspaces", \.generator.workspaces, { _, table in workspaceRows(table?["workspaces"]) }, workspacesLiteral)
+        @MainActor static let mod = ScalarKey("mod", \.generator.mod, { _, table in table?["mod"]?.string ?? "" }) {
+            $0.isEmpty ? nil : ConfigurationWriter.escapedLiteral($0)
         }
     }
 }
@@ -845,6 +991,9 @@ extension ConfigurationViewModel.Settings {
         .commands("on-focus-changed", \.callbacks.onFocusChanged),
         .commands("on-focused-workspace-changed", \.callbacks.onFocusedWorkspaceChanged),
         .commands("on-focused-monitor-changed", \.callbacks.onFocusedMonitorChanged),
+        .commands("on-mode-changed", \.callbacks.onModeChanged),
+        .mod,
+        .workspaces,
     ]
 
     /// The one loader, used for the file the panes show and for reading a rendered save back. Key

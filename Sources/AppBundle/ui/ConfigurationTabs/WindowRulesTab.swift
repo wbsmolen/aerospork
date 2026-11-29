@@ -6,25 +6,36 @@ import UniformTypeIdentifiers
 struct GuidedWindowAction: Equatable {
     enum Layout: String, Hashable { case unchanged, floating, tiling }
     var layout: Layout = .unchanged
+    var fullscreen = false
+    var sticky = false
+    /// The one move a rule may make: at most one of these three is set.
     var workspace = ""
+    var monitor = ""
+    var scratchpad = false
     var isCustom = false
     /// The parts the guided controls cannot represent, verbatim. The UI disables its setters when
     /// `isCustom`, but the compose side must still round-trip them: losing a user's command may
     /// never depend on every call site remembering a guard.
     var customParts: [String] = []
+
+    var hasMove: Bool { !workspace.isEmpty || !monitor.isEmpty || scratchpad }
 }
 
 func parseGuidedWindowAction(_ command: String) -> GuidedWindowAction {
     var result = GuidedWindowAction()
     for part in command.split(separator: ";").map({ $0.trimmingCharacters(in: .whitespaces) }).filter({ !$0.isEmpty }) {
+        // One move with one bare argument. A flag (`--focus-follows-window W`) used to show as the
+        // workspace name, and a second move would be dropped by the next compose: both are custom.
+        let workspace = result.hasMove ? nil : bareArgument(part, of: "move-node-to-workspace")
+        let monitor = result.hasMove ? nil : bareArgument(part, of: "move-node-to-monitor")
         switch part {
             case "layout floating": result.layout = .floating
             case "layout tiling": result.layout = .tiling
-            // One bare workspace name, once. A flag (`--focus-follows-window W`) used to show as the
-            // workspace name, and a second move would be dropped by the next compose: both are custom.
-            case _ where part.hasPrefix("move-node-to-workspace ") && result.workspace.isEmpty &&
-            isBareWorkspaceName(part.dropFirst("move-node-to-workspace ".count)):
-                result.workspace = String(part.dropFirst("move-node-to-workspace ".count)).trimmingCharacters(in: .whitespaces)
+            case "fullscreen on": result.fullscreen = true
+            case "sticky on": result.sticky = true
+            case "move-node-to-scratchpad" where !result.hasMove: result.scratchpad = true
+            case _ where workspace != nil: result.workspace = workspace ?? ""
+            case _ where monitor != nil: result.monitor = monitor ?? ""
             default:
                 result.isCustom = true
                 result.customParts.append(part)
@@ -33,11 +44,14 @@ func parseGuidedWindowAction(_ command: String) -> GuidedWindowAction {
     return result
 }
 
-private func isBareWorkspaceName(_ argument: Substring) -> Bool {
-    let name = argument.trimmingCharacters(in: .whitespaces)
-    return !name.isEmpty && !name.hasPrefix("-") && !name.contains(where: \.isWhitespace)
+/// `W` of `move-node-to-workspace W`: one word, not a flag.
+private func bareArgument(_ part: String, of command: String) -> String? {
+    guard part.hasPrefix(command + " ") else { return nil }
+    let argument = part.dropFirst(command.count + 1).trimmingCharacters(in: .whitespaces)
+    return !argument.isEmpty && !argument.hasPrefix("-") && !argument.contains(where: \.isWhitespace) ? argument : nil
 }
 
+/// In the order the parser requires: the move last.
 @MainActor func composeGuidedWindowAction(_ action: GuidedWindowAction) -> String {
     var commands: [String] = []
     switch action.layout {
@@ -45,7 +59,15 @@ private func isBareWorkspaceName(_ argument: Substring) -> Bool {
         case .floating: commands.append("layout floating")
         case .tiling: commands.append("layout tiling")
     }
-    if !action.workspace.isEmpty { commands.append("move-node-to-workspace \(action.workspace)") }
+    if action.fullscreen { commands.append("fullscreen on") }
+    if action.sticky { commands.append("sticky on") }
+    if !action.workspace.isEmpty {
+        commands.append("move-node-to-workspace \(action.workspace)")
+    } else if !action.monitor.isEmpty {
+        commands.append("move-node-to-monitor \(action.monitor)")
+    } else if action.scratchpad {
+        commands.append("move-node-to-scratchpad")
+    }
     commands.append(contentsOf: action.customParts)
     return commands.joined(separator: ConfigurationViewModel.commandSeparator)
 }
@@ -167,24 +189,31 @@ struct WindowRulesTab: View {
                 }
 
                 Section {
-                    let guided = parseGuidedWindowAction(rule.run)
-                    if guided.isCustom {
+                    let action = parseGuidedWindowAction(rule.run)
+                    if action.isCustom {
                         HStack(spacing: 8) {
                             Badge("custom", tone: .muted, help: "This command contains actions the guided controls cannot represent.")
                             Button("Start over with guided controls") { field(rule.id, \.run).wrappedValue = "" }
                                 .buttonStyle(.borderless)
                         }
                     } else {
-                        Picker("Make the window", selection: guidedLayout(rule.id)) {
+                        Picker("Make the window", selection: guided(rule.id, \.layout, default: .unchanged)) {
                             Text("Leave as is").tag(GuidedWindowAction.Layout.unchanged)
                             Text("Float").tag(GuidedWindowAction.Layout.floating)
                             Text("Tile").tag(GuidedWindowAction.Layout.tiling)
                         }
                         .pickerStyle(.segmented)
+                        Toggle("Fullscreen", isOn: guided(rule.id, \.fullscreen, default: false))
+                        Toggle("Sticky: on every workspace its monitor shows", isOn: guided(rule.id, \.sticky, default: false))
                         LabeledContent("Move it to workspace") {
-                            SettingsField("Workspace", prompt: "don't move it", text: guidedWorkspace(rule.id))
+                            SettingsField("Workspace", prompt: "don't move it", text: guidedMove(rule.id, \.workspace))
                                 .frame(maxWidth: 160)
                         }
+                        LabeledContent("Or to monitor") {
+                            SettingsField("Monitor", prompt: "secondary", text: guidedMove(rule.id, \.monitor))
+                                .frame(maxWidth: 160)
+                        }
+                        Toggle("Or put it in the scratchpad", isOn: guidedScratchpad(rule.id))
                     }
                     LabeledContent("Exact command") {
                         SettingsField("Command", prompt: "move-node-to-workspace 3", text: field(rule.id, \.run))
@@ -202,7 +231,7 @@ struct WindowRulesTab: View {
                     if rule.run.trimmingCharacters(in: .whitespaces).isEmpty {
                         StatusLabel("No command yet, so rule changes aren't saved. Add one to save them.", kind: .warning)
                     }
-                    SettingsHint("Applied once, when the window appears. Chain commands with `\(ConfigurationViewModel.commandSeparator.trimmingCharacters(in: .whitespaces))`. By default a matching rule stops the search.")
+                    SettingsHint("Applied once, when the window appears. Chain commands with `\(ConfigurationViewModel.commandSeparator.trimmingCharacters(in: .whitespaces))`. A rule moves its window at most once, as its last command. A sticky window floats, and a move afterwards clears it. By default a matching rule stops the search.")
                 }
             }
             .formStyle(.grouped)
@@ -269,32 +298,39 @@ struct WindowRulesTab: View {
         )
     }
 
-    private func guidedLayout(_ id: Rule.ID) -> Binding<GuidedWindowAction.Layout> {
+    /// `then` runs after the field is set, for what one control decides about the others.
+    private func guided<T>(_ id: Rule.ID, _ field: WritableKeyPath<GuidedWindowAction, T>, default fallback: T, then: @escaping (inout GuidedWindowAction) -> Void = { _ in }) -> Binding<T> {
         viewModel.windowRuleBinding(
             id,
-            default: .unchanged,
-            get: { parseGuidedWindowAction($0.run).layout },
-            set: { rule, layout in
+            default: fallback,
+            get: { parseGuidedWindowAction($0.run)[keyPath: field] },
+            set: { rule, value in
                 var action = parseGuidedWindowAction(rule.run)
                 guard !action.isCustom else { return }
-                action.layout = layout
+                action[keyPath: field] = value
+                then(&action)
                 rule.run = composeGuidedWindowAction(action)
             },
         )
     }
 
-    private func guidedWorkspace(_ id: Rule.ID) -> Binding<String> {
-        viewModel.windowRuleBinding(
-            id,
-            default: "",
-            get: { parseGuidedWindowAction($0.run).workspace },
-            set: { rule, workspace in
-                var action = parseGuidedWindowAction(rule.run)
-                guard !action.isCustom else { return }
-                action.workspace = workspace.trimmingCharacters(in: .whitespaces)
-                rule.run = composeGuidedWindowAction(action)
-            },
-        )
+    /// A rule moves its window once, so filling one destination clears the others.
+    private func guidedMove(_ id: Rule.ID, _ field: WritableKeyPath<GuidedWindowAction, String>) -> Binding<String> {
+        guided(id, field, default: "") { action in
+            let value = action[keyPath: field].trimmingCharacters(in: .whitespaces)
+            action.workspace = ""
+            action.monitor = ""
+            action.scratchpad = false
+            action[keyPath: field] = value
+        }
+    }
+
+    private func guidedScratchpad(_ id: Rule.ID) -> Binding<Bool> {
+        guided(id, \.scratchpad, default: false) { action in
+            guard action.scratchpad else { return }
+            action.workspace = ""
+            action.monitor = ""
+        }
     }
 
     private func chooseApplication(for ruleID: Rule.ID) {

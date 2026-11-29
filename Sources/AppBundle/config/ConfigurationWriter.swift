@@ -236,7 +236,11 @@ enum ConfigurationWriter {
         // Only rewrite the ones that actually changed -- rewriting in place would also normalize
         // quoting.
         for scalar in Settings.scalarKeys where scalar.literal(vm.settings) != scalar.literal(vm.loaded) {
-            setKey(&lines, section: nil, key: scalar.key, value: scalar.literal(vm.settings))
+            if let value = scalar.literal(vm.settings) {
+                setKey(&lines, section: nil, key: scalar.key, value: value)
+            } else {
+                removeKey(&lines, section: nil, key: scalar.key)
+            }
         }
 
         let (now, before) = (vm.settings.asWritten, vm.loaded.asWritten)
@@ -583,7 +587,7 @@ enum ConfigurationWriter {
         }
     }
 
-    private static func removeKey(_ lines: inout [String], section: String, key: String) {
+    private static func removeKey(_ lines: inout [String], section: String?, key: String) {
         if let i = keyLine(lines, section, key) { lines.remove(at: i) }
     }
 
