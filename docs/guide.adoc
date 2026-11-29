@@ -383,6 +383,29 @@ stops being a scratchpad window. `list-windows` and `list-workspaces` do not sho
 scratchpad, as they do not show minimized windows. `list-windows --scratchpad` lists them, and
 `%{window-is-scratchpad}` tells a scratchpad window you called up from the others.
 
+[#mouse]
+=== Move and resize tiles with the mouse
+
+AeroSpork follows a drag of the focused window and changes the tree to match. You need no setting
+for this.
+
+* *Swap two tiles.* Drag a tiled window by its title bar. When the pointer enters another tile, the
+  two windows trade places. Release the button, and the window snaps into its new tile. In an
+  accordion, the dragged window trades places with the window that the accordion shows.
+* *Move a tile to another monitor.* Drag the window onto another monitor, and release it there. It
+  joins the workspace that the monitor shows, before or after the tile under the pointer, by the half
+  of the tile that the pointer is in.
+* *Resize tiles.* Drag an edge of a tiled window. The windows on that side give up or take the space,
+  and the split keeps the new sizes. This works in a `tiles` container, not in an accordion.
+* *Move a floating window to another monitor.* Drag it there. It joins the workspace of the monitor
+  that its center is on.
+
+A drag does nothing to a window on a workspace that is not on screen, or to a minimized, fullscreen
+or hidden window. To drag a window by any part of it, not only the title bar, see
+xref:./goodies.adoc#move-by-dragging-any-part-of-the-window[the goodies page]. The keyboard does the
+same with xref:commands.adoc#swap[swap], xref:commands.adoc#move[move] and
+xref:commands.adoc#resize[resize].
+
 [#binding-modes]
 === Add a binding mode
 
