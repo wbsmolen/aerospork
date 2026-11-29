@@ -97,7 +97,7 @@ One line each, the rest:
   `MonitorFingerprintTest`.
 - Only `config/upstreamMigration.swift` spells the upstream name. `BrandingTest`.
 - `AppLog` is always on and must stay rare. `debugLog` is an `@autoclosure` gated at runtime on
-  `AEROSPORK_DEBUG_LOG`, not `#if DEBUG`. No bare `print` in hot files. `PerfInvariantsTest`.
+  `AEROSPORK_DEBUG_LOG` or `aerospork debug-log on`, not `#if DEBUG`. No bare `print` in hot files. `PerfInvariantsTest`.
 - Sparkle keys come from `project.yml`'s `info:` block, never `INFOPLIST_KEY_*`. Nested code is signed
   deepest-first. Copy frameworks with `cp -R`. `build-release.sh` checks. `ReleaseFeedTest`.
 - The two default configs (`resources/`, `docs/config-examples/`) are identical. `DefaultConfigParityTest`.
