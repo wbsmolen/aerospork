@@ -209,6 +209,7 @@ private func compactRanges(_ names: [String]) -> [String] {
         a.automaticallyUnhideMacosHiddenApps == b.automaticallyUnhideMacosHiddenApps &&
         a.accordionPadding == b.accordionPadding &&
         a.autoMoveWorkspacesOnMonitorConnect == b.autoMoveWorkspacesOnMonitorConnect &&
+        a.openEmptyWorkspacesOnFocusedMonitor == b.openEmptyWorkspacesOnFocusedMonitor &&
         a.showMenuBarIcon == b.showMenuBarIcon &&
         a.showDockIcon == b.showDockIcon &&
         a.gaps == b.gaps &&

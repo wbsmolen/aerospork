@@ -11,6 +11,6 @@ struct WorkspaceBackAndForthCommand: Command {
         guard let prevFocusedWorkspace else {
             return io.err("No previous workspace to go back to -- switch workspaces at least once first")
         }
-        return prevFocusedWorkspace.focusWorkspace()
+        return prevFocusedWorkspace.switchToWorkspace()
     }
 }

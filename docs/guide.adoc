@@ -761,9 +761,13 @@ their other monitors. Those monitors usually have one task, such as a browser, a
 dashboards. So one workspace for each other monitor, and the rest on the main monitor, is a common
 fit.
 
+[#open-empty-workspaces-on-focused-monitor]
 NOTE: AeroSpork and i3 differ in one place: a switch to an empty workspace. AeroSpork shows an empty
 workspace on its own monitor. i3 shows it on the focused monitor. The AeroSpork model fits
-<<observation,the observation>>, and it treats empty and non-empty workspaces the same way.
+<<observation,the observation>>, and it treats empty and non-empty workspaces the same way. To get
+the i3 behaviour, set `open-empty-workspaces-on-focused-monitor = true`. Then `workspace`,
+`workspace-back-and-forth` and the menu bar show an empty workspace that is not on screen on the
+focused monitor. A pinned workspace still goes to its own monitor.
 
 [#macos-features]
 === macOS features that interact with AeroSpork
@@ -1103,6 +1107,7 @@ The other built-in defaults:
 |`enable-normalization-flatten-containers` |`true` |no
 |`enable-normalization-opposite-orientation-for-nested-containers` |`true` |no
 |`auto-move-workspaces-on-monitor-connect` |`true` |no
+|`open-empty-workspaces-on-focused-monitor` |`false` |no
 |`automatically-unhide-macos-hidden-apps` |`false` |no
 |`show-menu-bar-icon` |`true` |no
 |`show-dock-icon` |`false` |no
