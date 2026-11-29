@@ -1,6 +1,7 @@
 @testable import AppBundle
 import Common
 import Foundation
+import TOMLKit
 import XCTest
 
 /// What an AeroSpace config trips over when it is dropped in unchanged (#40).
@@ -107,5 +108,79 @@ final class MigrationTrapsTest: XCTestCase {
 
         try "".write(to: home.appending(path: ".aerospace.toml"), atomically: true, encoding: .utf8)
         assertEquals(aerospaceConfigLeftBehind(home: home, xdgConfigHome: nil)?.lastPathComponent, ".aerospace.toml")
+    }
+
+    // MARK: - Import
+
+    private func tempHome() throws -> URL {
+        let home = URL(filePath: NSTemporaryDirectory()).appending(path: "aerospace-import-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: home) }
+        return home
+    }
+
+    func testTheImportIsOfferedOnlyWhileAeroSporkHasNoConfig() throws {
+        let home = try tempHome()
+        XCTAssertNil(upstreamConfigToImport(found: .noCustomConfigExists, home: home, xdgConfigHome: nil), "nothing to import")
+        let upstream = home.appending(path: ".aerospace.toml")
+        try "".write(to: upstream, atomically: true, encoding: .utf8)
+        assertEquals(upstreamConfigToImport(found: .noCustomConfigExists, home: home, xdgConfigHome: nil), upstream)
+        XCTAssertNil(upstreamConfigToImport(found: .file(home.appending(path: ".aerospork.toml")), home: home, xdgConfigHome: nil))
+        XCTAssertNil(upstreamConfigToImport(found: nil, home: home, xdgConfigHome: nil), "under XCTest with no config override")
+    }
+
+    func testAnImportRenamesTheUpstreamNamesAndKeepsTheOriginal() throws {
+        let home = try tempHome()
+        let source = home.appending(path: ".aerospace.toml")
+        let original = """
+            # aerospace reload-config stays as written in a comment
+            mod = 'alt'
+            on-focus-changed = ['exec-and-forget /opt/homebrew/bin/aerospace list-windows --focused', 'exec-and-forget echo $AEROSPACE_PREV_WORKSPACE']
+            [on-window]
+            'bobko.aerospace' = 'layout floating'
+            [exec.env-vars]
+            TOKEN = 'secret'
+            """
+        try original.write(to: source, atomically: true, encoding: .utf8)
+        let target = home.appending(path: ".config/aerospork/aerospork.toml")
+
+        guard case .success = importUpstreamConfig(from: source, to: target) else { return XCTFail("not imported") }
+
+        assertEquals(try String(contentsOf: source, encoding: .utf8), original)
+        let imported = try String(contentsOf: target, encoding: .utf8)
+        assertEquals(imported, """
+            # aerospace reload-config stays as written in a comment
+            mod = 'alt'
+            on-focus-changed = ['exec-and-forget /opt/homebrew/bin/aerospork list-windows --focused', 'exec-and-forget echo $AEROSPORK_PREV_WORKSPACE']
+            [on-window]
+            'bobko.aerospace' = 'layout floating'
+            [exec.env-vars]
+            TOKEN = 'secret'
+            """)
+        XCTAssertTrue(upstreamNameWarnings(imported).isEmpty, "\(upstreamNameWarnings(imported))")
+        let mode = try FileManager.default.attributesOfItem(atPath: target.path)[.posixPermissions] as? NSNumber
+        assertEquals(mode?.intValue, 0o600)
+    }
+
+    func testAnImportNeverReplacesAConfig() throws {
+        let home = try tempHome()
+        let source = home.appending(path: ".aerospace.toml")
+        try "mod = 'alt'\n".write(to: source, atomically: true, encoding: .utf8)
+        let target = home.appending(path: ".aerospork.toml")
+        try "mod = 'cmd'\n".write(to: target, atomically: true, encoding: .utf8)
+        guard case .failure(let reason) = importUpstreamConfig(from: source, to: target) else { return XCTFail("replaced") }
+        XCTAssertTrue(reason.contains("file exists"), reason)
+        assertEquals(try String(contentsOf: target, encoding: .utf8), "mod = 'cmd'\n")
+    }
+
+    /// A v1 file gets the rewrite a v1 config gets at startup, with its `.pre-v2` copy.
+    func testAnImportedV1ConfigIsMigrated() throws {
+        let home = try tempHome()
+        let source = home.appending(path: ".aerospace.toml")
+        try "[mode.main.binding]\nalt-q = 'close'\n".write(to: source, atomically: true, encoding: .utf8)
+        let target = home.appending(path: ".aerospork.toml")
+        guard case .success = importUpstreamConfig(from: source, to: target) else { return XCTFail("not imported") }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: target.path + ".pre-v2"))
+        XCTAssertTrue(isConfigV2(try TOMLTable(string: try String(contentsOf: target, encoding: .utf8))))
     }
 }

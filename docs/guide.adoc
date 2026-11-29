@@ -163,15 +163,18 @@ stores on your Mac.
 
 AeroSpork reads `~/.aerospork.toml` or `~/.config/aerospork/aerospork.toml`. It never reads
 AeroSpace's `~/.aerospace.toml` or `~/.config/aerospace/aerospace.toml`. With only an AeroSpace file
-present, AeroSpork runs its default config. It writes a hint to stderr and to the `config` log, and
-shows no message, so the only sign is the default keymap.
+present, AeroSpork runs its default config, and Settings offers to import the AeroSpace file.
 
-. Copy your AeroSpace config to `~/.aerospork.toml`.
-. Rename every `AEROSPACE_*` environment variable in it to `AEROSPORK_*`:
-  `AEROSPORK_FOCUSED_WORKSPACE`, `AEROSPORK_PREV_WORKSPACE`, `AEROSPORK_WINDOW_ID` and
-  `AEROSPORK_WORKSPACE`. AeroSpork never sets the `AEROSPACE_*` names.
-. Change every call of the `aerospace` CLI to `aerospork`. AeroSpork loads a line that still says
-  `AEROSPACE_` or runs `aerospace`, and writes a warning that names the line.
+. Open Settings from the menu bar icon, and click Import config in the banner at the top. AeroSpork
+  copies your AeroSpace config to `~/.aerospork.toml` and loads it. The AeroSpace file stays as it
+  is. The import:
+** renames every `AEROSPACE_*` environment variable to `AEROSPORK_*`:
+   `AEROSPORK_FOCUSED_WORKSPACE`, `AEROSPORK_PREV_WORKSPACE`, `AEROSPORK_WINDOW_ID` and
+   `AEROSPORK_WORKSPACE`. AeroSpork never sets the `AEROSPACE_*` names.
+** changes every call of the `aerospace` CLI to `aerospork`. Comment lines stay as they are.
++
+To do the same by hand, copy the file and make the two renames. AeroSpork loads a line that still
+says `AEROSPACE_` or runs `aerospace`, and writes a warning that names the line.
 . In `\[[on-window-detected]]`, write `if` as a table (`if.app-id = '...'`). AeroSpork rejects
   AeroSpace's string form, `if = 'test %{...}'`, with an error that names the replacement. Spell
   `if.during-aerospace-startup` as `if.during-aerospork-startup`.
