@@ -6,6 +6,7 @@ let subcommandDescriptions = [
     ["  close-all-windows-but-current", "Close every window on the focused workspace except the focused one"],
     ["  close", "Close the focused window"],
     ["  config", "Print values from the config that AeroSpork runs"],
+    ["  debug-log", "Turn verbose tracing on or off in the running app"],
     ["  debug-windows", "Record what macOS reports about windows, for a bug report"],
     ["  enable", "Enable or disable window management"],
     ["  flatten-workspace-tree", "Put every tiled window of the focused workspace in one container"],

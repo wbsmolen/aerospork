@@ -134,7 +134,14 @@ To read the always-on records of the last hour:
 log show --last 1h --predicate 'subsystem == "com.wbs.aerospork.debug"' --style compact
 ```
 
-To see the verbose trace, set `AEROSPORK_DEBUG_LOG`, restart the debug copy, and stream the log:
+To see the verbose trace, stream the log and switch the trace on in the running debug copy:
+
+```bash
+log stream --debug --predicate 'subsystem == "com.wbs.aerospork.debug"'   # in one terminal
+./run-cli.sh debug-log on                                                # in another; off when you finish
+```
+
+To trace from launch, set `AEROSPORK_DEBUG_LOG` and restart the debug copy instead:
 
 1. Run `launchctl setenv AEROSPORK_DEBUG_LOG 1`.
 2. Restart the debug copy, so that it gets the variable. Wait for the old process to exit, or `open`
@@ -155,8 +162,8 @@ find it later, so start `log stream` before you reproduce the problem. In Consol
 subsystem and enable **Action > Include Debug Messages**. `dev-docs/architecture.md`, "Logging",
 explains the two channels.
 
-To count the apps that move a parked window without a `kAXMoved` or `kAXResized` notification, set
-`AEROSPORK_DEBUG_LOG` and restart the debug copy as above, then leave this running during normal use:
+To count the apps that move a parked window without a `kAXMoved` or `kAXResized` notification, switch
+the trace on as above, then leave this running during normal use:
 
 ```bash
 log stream --debug --predicate 'subsystem == "com.wbs.aerospork.debug" AND eventMessage CONTAINS "Parked window moved without a notification"'
