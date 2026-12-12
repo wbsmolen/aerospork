@@ -49,4 +49,5 @@ func syncFocusFromMacOs() async throws {
         case .focusBack(let window): window.nativeFocus()
     }
     updateFocusCache(nativeFocused)
+    debugLog("FOCUS: native \(nativeFocused?.windowId ?? 0), model \(focusedWindowId ?? 0)")
 }

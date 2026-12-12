@@ -189,6 +189,24 @@ final class InvoluntaryFocusTest: XCTestCase {
 
     // MARK: - An unanswered focus read is not "no focused window"
 
+    func testFocusLookupDistinguishesNoWindowFromAnUnansweredIdRead() throws {
+        XCTAssertEqual(try resolveFocusedWindowId(known: 7) { _ in
+            XCTFail("a known focus paid for another AX call")
+            return .failure
+        }, 7)
+        XCTAssertEqual(try resolveFocusedWindowId(known: nil) { id in
+            id = 8
+            return .success
+        }, 8)
+        XCTAssertNil(try resolveFocusedWindowId(known: nil) { _ in .invalidUIElement })
+        XCTAssertFalse(try focusReadSucceeded(.noValue))
+        for error in [AXError.cannotComplete, .apiDisabled] {
+            XCTAssertThrowsError(try resolveFocusedWindowId(known: nil) { _ in error }) {
+                XCTAssertTrue($0 is NativeFocusUnknown)
+            }
+        }
+    }
+
     /// Chrome has a window on each workspace; the user switches; Chrome is too busy to answer the
     /// next focused-window read, then answers with the window it had before the switch.
     ///
