@@ -33,6 +33,7 @@ Workspace switches are more reliable when an app is slow to respond, and diagnos
 
 - Config errors and warnings no longer quote config values in the unified log. Settings still shows the details.
 - `debug-windows` lists the commands in matching window rules without their arguments. Review the output for personal information before sharing it.
+- The app and CLI no longer include local paths from the Mac that built them.
 
 ## 1.7.0 (2026-12-12)
 

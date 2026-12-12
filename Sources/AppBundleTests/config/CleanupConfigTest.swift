@@ -134,21 +134,24 @@ final class CleanupConfigTest: XCTestCase {
         assertNil(byWorkspace["AEROSPORK_WINDOW_ID"])
     }
 
-    /// A shipped `.app` whose `default-config.toml` resource is missing falls through to the project
-    /// lookup — on a machine that has no `.git` anywhere above the *build-time* `#filePath`. That
-    /// used to `die()`, turning one missing bundle resource into a startup crash for every user.
-    ///
-    /// It must degrade instead: return an unreadable URL so `defaultConfig` uses hardcoded defaults.
+    func testBundledDefaultsNeverNeedTheCheckout() {
+        let resource = URL(filePath: "/Example.app/Contents/Resources/default-config.toml")
+        assertEquals(resolveDefaultConfigUrl(bundled: resource, sourceFile: nil), resource)
+        assertEquals(resolveDefaultConfigUrl(bundled: resource, sourceFile: URL(filePath: #filePath)), resource)
+        let missing = resolveDefaultConfigUrl(bundled: nil, sourceFile: nil)
+        XCTAssertNil(try? String(contentsOf: missing, encoding: .utf8))
+    }
+
     func testMissingProjectRootDegradesInsteadOfTrapping() {
         let outsideAnyRepo = URL(filePath: "/private/tmp/definitely-not-a-git-checkout/Config.swift")
-        let url = getDefaultConfigUrlFromProject(startingAt: outsideAnyRepo)
+        let url = resolveDefaultConfigUrl(bundled: nil, sourceFile: outsideAnyRepo)
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path), "must be unreadable so the hardcoded defaults win")
         assertNil(try? String(contentsOf: url, encoding: .utf8))
     }
 
     /// ...and inside a checkout it still resolves the real file, or debug builds lose their defaults.
     func testInsideACheckoutItStillFindsTheDefaultConfig() {
-        let url = getDefaultConfigUrlFromProject()
+        let url = resolveDefaultConfigUrl(bundled: nil, sourceFile: URL(filePath: #filePath))
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path), "\(url.path)")
     }
 

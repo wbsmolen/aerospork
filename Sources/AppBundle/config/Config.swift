@@ -16,36 +16,26 @@ func gitRootAbove(_ start: URL) -> URL? {
     return nil
 }
 
-/// Locates `docs/config-examples/default-config.toml` in a source checkout, for builds that are not
-/// app bundles (debug binaries, unit tests).
-///
-/// **Must not trap.** It used to `die()` when no `.git` ancestor existed, on the reasoning that this
-/// path is unreachable in a bundled build. But `defaultConfigUrl` reaches it via `??` whenever
-/// `Bundle.main.url(forResource: "default-config")` returns nil — a missing or damaged resource in a
-/// shipped `.app` — and `#filePath` is a *build-time* path, so no user's machine has a `.git` above
-/// it. The result was that one missing bundle resource crashed the app at startup for every user,
-/// with a message about a missing `.git` directory they never had.
-///
-/// A missing default config is recoverable and already handled: `defaultConfig` falls back to the
-/// hardcoded `Config()` when this URL is unreadable. So return a URL that simply does not exist and
-/// let that path do its job.
-func getDefaultConfigUrlFromProject(startingAt path: URL = URL(filePath: #filePath)) -> URL {
-    guard let projectRoot = gitRootAbove(path) else {
-        debugLog("No '.git' ancestor above \(path.path); falling back to hardcoded default config")
-        return URL(filePath: "/nonexistent/aerospork-default-config-unavailable.toml")
+/// A missing resource must fall back to Config(), even if the app is running inside a checkout.
+/// Only source builds and tests supply a source file for the project lookup.
+func resolveDefaultConfigUrl(bundled: URL?, sourceFile: URL?) -> URL {
+    if let bundled { return bundled }
+    if let sourceFile, let root = gitRootAbove(sourceFile) {
+        return root.appending(component: "docs/config-examples/default-config.toml")
     }
-    return projectRoot.appending(component: "docs/config-examples/default-config.toml")
+    return URL(filePath: "/nonexistent/aerospork-default-config-unavailable.toml")
 }
 
 var defaultConfigUrl: URL {
-    if isUnitTest {
-        return getDefaultConfigUrlFromProject()
-    } else {
-        return Bundle.main.url(forResource: "default-config", withExtension: "toml")
-            // Useful for debug builds that are not app bundles
-            ?? getDefaultConfigUrlFromProject()
-    }
+    let bundled = Bundle.main.url(forResource: "default-config", withExtension: "toml")
+    #if AEROSPORK_BUNDLED
+        // Keep the build machine's #filePath out of the distributed executable.
+        return resolveDefaultConfigUrl(bundled: bundled, sourceFile: nil)
+    #else
+        return resolveDefaultConfigUrl(bundled: isUnitTest ? nil : bundled, sourceFile: URL(filePath: #filePath))
+    #endif
 }
+
 @MainActor let defaultConfig: Config = {
     // Try to load default config from file, but use hardcoded defaults if not available
     if let configString = try? String(contentsOf: defaultConfigUrl, encoding: .utf8) {
