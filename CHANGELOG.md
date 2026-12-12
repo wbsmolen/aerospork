@@ -17,6 +17,10 @@ How to write this file. script/publish-release.sh reads the section of the versi
 
 ## Unreleased
 
+## 1.7.1 (2026-12-12)
+
+Workspace switches are more reliable when an app is slow to respond, and diagnostics include fewer details from your config.
+
 ### Changed
 
 - Verbose tracing now shows the window IDs reported by macOS and used by AeroSpork, and whether a move targeted a fullscreen, hidden or background window.
