@@ -1,4 +1,5 @@
 #!/bin/bash
+set -e
 cd "$(dirname "$0")"
 source ./script/setup.sh
 
@@ -111,6 +112,7 @@ xcodebuild-pretty .release/xcodebuild.log clean build \
     -derivedDataPath .xcode-build \
     -onlyUsePackageVersionsFromResolvedFile \
     -disableAutomaticPackageResolution \
+    'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) AEROSPORK_BUNDLED' \
     ${xcode_arch_settings[@]+"${xcode_arch_settings[@]}"}
 
 # And check it, since a flag that stops working fails soft: every checkout Xcode built from must be
@@ -145,11 +147,24 @@ done
 rm -rf "$sparkle_framework/XPCServices" "$sparkle_framework/Versions/Current/XPCServices"
 cp -R "$cli_bin_path/aerospork" .release
 
+# Drop debug records that name local object files. Keep the build products intact for debugging.
+# Check both slices as raw bytes, including paths embedded by Swift outside the debug records.
+app_executable=.release/AeroSpork.app/Contents/MacOS/AeroSpork
+xcrun strip -S "$app_executable" .release/aerospork
+python3 - "$app_executable" .release/aerospork <<'EOF'
+import os, pathlib, sys
+paths = (os.getcwdb(), os.fsencode(os.path.expanduser("~")), b"/Users/", b"/private/var/folders/")
+for name in sys.argv[1:]:
+    data = pathlib.Path(name).read_bytes()
+    if any(path in data for path in paths):
+        sys.exit(f"Local build path in {name}. Refusing to sign.")
+EOF
+
 ################
 ### SIGN CLI ###
 ################
 
-codesign -s "$codesign_identity" --options runtime --timestamp .release/aerospork
+codesign -s "$codesign_identity" --options runtime --timestamp --force .release/aerospork
 
 # Put the CLI INSIDE the app bundle, and ship that copy.
 #
@@ -183,9 +198,7 @@ if test -d .release/AeroSpork.app/Contents/Frameworks; then
 fi
 
 cp .release/aerospork .release/AeroSpork.app/Contents/MacOS/aerospork-cli
-# --force: the copy already carries the signature from the line above; codesign refuses to
-# re-sign otherwise with "is already signed".
-codesign -s "$codesign_identity" --options runtime --timestamp --force .release/AeroSpork.app/Contents/MacOS/aerospork-cli
+codesign --verify --strict .release/AeroSpork.app/Contents/MacOS/aerospork-cli
 # Re-sign the bundle: adding a file invalidates the enclosing signature and its CodeResources seal.
 codesign -s "$codesign_identity" --options runtime --timestamp --force \
     --entitlements resources/aerospork.entitlements .release/AeroSpork.app

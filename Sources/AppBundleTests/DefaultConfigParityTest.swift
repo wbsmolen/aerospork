@@ -5,7 +5,7 @@ import XCTest
 ///
 /// * `resources/default-config.toml` is what `build-release.sh` and `build-debug-app.sh` copy into
 ///   `Contents/Resources/`, so it is what a user actually gets on a fresh install.
-/// * `docs/config-examples/default-config.toml` is what `Config.getDefaultConfigUrlFromProject`
+/// * `docs/config-examples/default-config.toml` is what `resolveDefaultConfigUrl`
 ///   reads for builds that are not app bundles (unit tests, a plain `swift build`), and it is the
 ///   copy the README links for someone who wants to read the defaults without installing anything.
 ///
