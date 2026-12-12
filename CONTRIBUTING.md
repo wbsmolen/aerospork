@@ -65,9 +65,10 @@ To run it before every push, turn on the hook in `script/git-hooks/` once, in yo
 git config core.hooksPath script/git-hooks
 ```
 
-The `pre-push` hook runs `./run-tests.sh` and stops the push when it fails. It passes
-`AEROSPORK_SWIFT` and `DEVELOPER_DIR` through, and checks your working tree, so commit or stash
-first. `git push --no-verify` skips it once.
+If Gitleaks is installed (`brew install gitleaks`), the hook scans the history of each branch
+or tag being pushed for secrets. It then runs `./run-tests.sh` against your working tree with
+`AEROSPORK_SWIFT` and `DEVELOPER_DIR` passed through. A failed check stops the push.
+Review the diff yourself for personal details that automated checks can miss.
 
 ## Open a pull request
 
