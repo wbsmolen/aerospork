@@ -6,5 +6,5 @@ source ./script/setup.sh
 ./generate.sh --ignore-xcodeproj
 swift build --product aerosporkApp
 mkdir -p .debug
-cp -r .build/debug/aerosporkApp .debug
+cp -R .build/debug/aerosporkApp .debug
 ./.debug/aerosporkApp "$@"

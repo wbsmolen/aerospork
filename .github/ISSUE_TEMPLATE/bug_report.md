@@ -40,24 +40,18 @@ If AeroSpork showed an internal error, attach its report from `~/Library/Logs/co
 
 **Verbose trace**, for a layout or focus problem:
 
-1. Enable tracing, and restart AeroSpork:
-   ```
-   launchctl setenv AEROSPORK_DEBUG_LOG 1
-   killall AeroSpork; while pgrep -qx AeroSpork; do sleep 0.2; done; open -a AeroSpork
-   ```
-2. Check that the startup record ends in `verbose tracing: on`:
-   ```
-   log show --last 1h --predicate 'subsystem == "com.wbs.aerospork" AND category == "config"' --style compact
-   ```
-3. Start the stream. Do not add a `category` filter, because the trace is under category `Debug`:
+1. Start the stream. Do not add a `category` filter, because the trace is under category `Debug`:
    ```
    log stream --debug --predicate 'subsystem == "com.wbs.aerospork"' > aerospork-trace.log
    ```
-4. Reproduce the problem, then stop the stream with Control-C. Attach `aerospork-trace.log`.
-5. Disable tracing, and restart AeroSpork:
+2. In another terminal, turn tracing on. It starts at once, with no restart:
    ```
-   launchctl unsetenv AEROSPORK_DEBUG_LOG
-   killall AeroSpork; while pgrep -qx AeroSpork; do sleep 0.2; done; open -a AeroSpork
+   aerospork debug-log on
+   ```
+3. Reproduce the problem.
+4. Turn tracing off, then stop the stream with Control-C. Attach `aerospork-trace.log`.
+   ```
+   aerospork debug-log off
    ```
 
 **Monitors**, if the problem involves monitors or docking:

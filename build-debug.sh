@@ -8,5 +8,5 @@ swift build --build-tests
 
 # Not `rm -rf .debug`: that would delete the debug app bundle.
 mkdir -p .debug
-cp -r .build/debug/aerospork .debug
-cp -r .build/debug/aerosporkApp .debug
+cp -R .build/debug/aerospork .debug
+cp -R .build/debug/aerosporkApp .debug

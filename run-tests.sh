@@ -43,8 +43,8 @@ echo "Build warnings: $(grep -cE '^/[^ ]+: .*warning:' "$log" || true)"
 # Case-insensitive: the product is written "AeroSpork" in prose, while the command, bundle and
 # config file stay lowercase. This assertion is about the SHAPE of the version line, not its
 # styling -- pinning the case made a branding fix fail the build.
-./.debug/aerospork -v | grep -qiE '^aerospork CLI client version: [0-9]+\.[0-9]+\.[0-9]+ '
-./.debug/aerospork --version | grep -qiE '^aerospork CLI client version: [0-9]+\.[0-9]+\.[0-9]+ '
+./.debug/aerospork -v | grep -iE '^aerospork CLI client version: [0-9]+\.[0-9]+\.[0-9]+ ' > /dev/null
+./.debug/aerospork --version | grep -iE '^aerospork CLI client version: [0-9]+\.[0-9]+\.[0-9]+ ' > /dev/null
 
 # --skip-build is safe only here, after the build that compiled the tests.
 swift test --skip-build 2>&1 | tee "$log"

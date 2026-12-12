@@ -8,5 +8,5 @@ build() { ./generate.sh --ignore-xcodeproj && swift build --product aerospork; }
 build > /dev/null || build
 # Not `rm -rf .debug`: that would delete the debug app bundle.
 mkdir -p .debug
-cp -r .build/debug/aerospork .debug
+cp -R .build/debug/aerospork .debug
 ./.debug/aerospork "$@"
