@@ -19,6 +19,8 @@ aerospork balance-sizes [-h|--help] [--workspace <workspace>]
 // tag::body[]
 `balance-sizes` gives every window and container in a `tiles` layout an equal share of its parent container.
 Use it after a `resize` to go back to an even split.
+With `new-window-placement = 'nest'` or `'longer-side'`, a window and the one it split go back to
+half each, and a row of windows that opened beside each other becomes an even row.
 
 Windows in an `accordion` layout and floating windows keep their size.
 

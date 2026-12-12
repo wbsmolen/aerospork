@@ -15,6 +15,18 @@ How to write this file. script/publish-release.sh reads the section of the versi
 - Do not reword a published section. The GitHub release and the appcast keep their own copies. Fix only a factual error.
 -->
 
+## 1.7.0 (2026-12-12)
+
+With `new-window-placement = 'longer-side'`, a new window splits the focused tile across its longer side, so a wide monitor fills with columns instead of thin strips.
+
+### Upgrade notes
+
+- If your config sets `new-window-placement = 'longer-side'` and you go back to 1.6.1 or earlier, that version refuses the whole config and runs the default config. Version 1.6.2 only warns and opens new windows beside the focused one.
+
+### Added
+
+- `new-window-placement = 'longer-side'` splits the focused window's tile between it and the new window, across the tile's longer side. On a monitor narrower than 2:1 the result is the same as `nest`. On an ultrawide, the first windows open as columns. The other windows keep their size, and when the new window closes, the window it split from gets its space back. Settings, General, lists it as Longer side.
+
 ## 1.6.2 (2026-12-12)
 
 With `new-window-placement = 'nest'`, a new VS Code, Slack or Discord window now nests beside the focused window like any other window.

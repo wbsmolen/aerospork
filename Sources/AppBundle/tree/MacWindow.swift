@@ -138,6 +138,7 @@ final class MacWindow: Window {
         if !skipClosedWindowsCache { cacheClosedWindowIfNeeded(window: self) }
         for workspace in Workspace.all { workspace.rootTilingContainer.forgetAway { $0 == windowId } }
         passTabPlaceOn()
+        returnShareToDonor()
         let parent = unbindForGood().parent
         let deadWindowWorkspace = parent.nodeWorkspace
         let focus = focus
@@ -299,7 +300,8 @@ extension Window {
     }
 
     /// `new-window-placement = 'nest'`: a new tiled window shares the tile of the focused window with it, in a
-    /// container of their own, instead of taking a share of the whole row. Called once, at registration, after
+    /// container of their own, instead of taking a share of the whole row. `'longer-side'`: it takes half of
+    /// that tile, cut across the tile's longer side, so a wide monitor gets columns, not strips. Called once, at registration, after
     /// the window rules, so a window a rule moved nests where it lands, beside that workspace's focused window.
     ///
     /// Never for a window from workspace memory (the file has its place), a new native tab (it took its
@@ -310,7 +312,7 @@ extension Window {
     /// focused when it appeared (`placeWhenPromoted`). That tile wins while it is on the window's workspace.
     @MainActor
     func applyNewWindowPlacement(isRemembered: Bool, isNewTab: Bool, besideTileId: UInt32? = nil) {
-        guard config.newWindowPlacement == .nest, !isRemembered, !isNewTab, !isStartup,
+        guard config.newWindowPlacement != .sibling, !isRemembered, !isNewTab, !isStartup,
               layoutReason == .standard, parent is TilingContainer, let workspace = nodeWorkspace else { return }
         let own = unbindFromParent()
         let chosen = besideTileId.flatMap { Window.get(byId: $0) }.flatMap { $0.nodeWorkspace === workspace ? $0 : nil }
@@ -321,15 +323,41 @@ extension Window {
             bind(to: own.parent, adaptiveWeight: own.adaptiveWeight, index: own.index)
             return
         }
-        let place = tile.unbindFromParent()
-        let orientation: Orientation = if !config.enableNormalizationOppositeOrientationForNestedContainers, let rect = tile.lastAppliedLayoutVirtualRect {
-            rect.width >= rect.height ? .h : .v
+        let orientation: Orientation
+        if config.newWindowPlacement == .longerSide {
+            // Across the longer side. An exact square, or a tile not laid out yet, turns the split as `nest` does,
+            // so the two build the same tree on every monitor narrower than 2:1.
+            orientation = if let rect = tile.lastAppliedLayoutVirtualRect, rect.width != rect.height {
+                rect.width > rect.height ? .h : .v
+            } else {
+                row.orientation.opposite
+            }
+            if orientation == row.orientation {
+                // Along the row: a container of the row's own orientation would be flipped by normalization, so the
+                // window joins the row with half of the tile's share, and gives it back when it closes.
+                tile.setWeight(orientation, tile.getWeight(orientation) / 2)
+                bind(to: row, adaptiveWeight: tile.getWeight(orientation), index: tile.ownIndex.orDie() + 1)
+                shareDonor = tile
+                return
+            }
+        } else if !config.enableNormalizationOppositeOrientationForNestedContainers, let rect = tile.lastAppliedLayoutVirtualRect {
+            orientation = rect.width >= rect.height ? .h : .v
         } else {
-            row.orientation.opposite
+            orientation = row.orientation.opposite
         }
+        let place = tile.unbindFromParent()
         let nest = TilingContainer(parent: row, adaptiveWeight: place.adaptiveWeight, orientation, .tiles, index: place.index)
         tile.bind(to: nest, adaptiveWeight: WEIGHT_AUTO, index: 0)
         bind(to: nest, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+    }
+
+    /// A window `'longer-side'` put beside the tile it split gives that tile its share back when it closes, while the
+    /// two are still in one row. Otherwise the row would spread it over everyone, and a tile you keep opening and
+    /// closing a window beside would halve its share each time: 1:1, 2:1, 4:1. Every other window has no donor.
+    @MainActor
+    func returnShareToDonor() {
+        guard let donor = shareDonor, let row = parent as? TilingContainer, donor.parent === row, row.layout == .tiles else { return }
+        donor.setWeight(row.orientation, donor.getWeight(row.orientation) + getWeight(row.orientation))
     }
 
     /// The placement a window that looked like a popup missed at registration, now that `validateStillPopups` has

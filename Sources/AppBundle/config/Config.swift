@@ -139,7 +139,9 @@ enum DefaultContainerOrientation: String, CaseIterable {
 }
 
 /// `sibling`: a new tiled window goes beside the focused one, in its container. `nest`: the two share
-/// the focused window's tile, in a new container of their own.
+/// the focused window's tile, in a new container of their own. `longer-side`: the new window takes half of the
+/// focused window's tile, cut across its longer side.
 enum NewWindowPlacement: String, CaseIterable {
     case sibling, nest
+    case longerSide = "longer-side"
 }
