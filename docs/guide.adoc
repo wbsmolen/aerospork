@@ -887,11 +887,14 @@ To split across the focused window's longer side with the normalizations on, set
 new-window-placement = 'longer-side'
 ----
 
-With `'longer-side'`, the new window also takes half of the focused window's tile, and the other
-windows keep their size. A wide tile gets two columns, and a tall tile gets two rows. On a monitor
-narrower than 2:1, such as 16:9, 16:10 or a portrait monitor, this gives the same layout as `'nest'`
-until you resize a window. On an ultrawide monitor, a new window gets a column where `'nest'` gives
-it a thin strip. On a 5120x1440 monitor, four windows open like this:
+With `'longer-side'`, a new window splits the focused tile into equal shares. Wide tiles get
+columns and tall tiles get rows. A square tile or one that has not been laid out yet uses the
+opposite direction from its parent. The choice is made when the window opens. Resizing a window
+or moving it to a different display does not rotate existing splits.
+
+On a 16:9 display, equal splits usually alternate as they do with `'nest'`. A custom split
+direction, gaps or an app's minimum size can change the shape of a tile. On a 5120x1440 display
+with no gaps and no minimum size constraints, four windows open like this:
 
 ----
 h_tiles
@@ -902,13 +905,13 @@ h_tiles
     └── window 4
 ----
 
-When a window that `'longer-side'` put beside the focused window closes, the focused window gets its
-space back. The other windows keep their size.
+When the new window joins the same row, its share goes back to the window it split when it closes,
+provided both windows are still in that tiled row. Restarting AeroSpork restores the layout but
+does not retain that link. App minimum sizes can limit how much space a window gives up.
 
 Some windows never nest, whichever value you choose:
 
-* The first two windows of a container. They sit side by side, because the focused window already
-  fills its container.
+* The first two windows of a container. They follow the container's existing direction.
 * A window in an accordion container.
 * A window that a restart brings back to the place it had, and the windows that are already open
   when AeroSpork starts.
@@ -922,9 +925,11 @@ and Discord, show a new window as a popup for a moment before it becomes a windo
 nests when it becomes one, beside the window that was focused when it appeared. The Layout section
 of the General pane in Settings has the same choice.
 
-A version of AeroSpork that does not know the value of `new-window-placement`, for example after you
-go back to an older version, warns about it and opens new windows beside the focused window. The rest
-of the config still applies.
+To undo this choice, select Beside in Settings or set `new-window-placement = 'sibling'`.
+Existing windows stay where they are. Before going back to 1.6.1 or earlier, remove
+`'longer-side'` or change it to `'sibling'` or `'nest'`. Those versions reject the entire
+config if they encounter `'longer-side'`. Starting with 1.6.2, an unknown string for this
+setting gives a warning and falls back to `'sibling'` while the rest of the config still applies.
 
 [#floating-windows]
 ==== Floating windows
@@ -1088,17 +1093,9 @@ Or enable it in System Settings > Desktop & Dock > Group windows by application.
 [#a-note-on-displays-have-separate-spaces]
 ==== Displays have separate Spaces
 
-Disable "Displays have separate Spaces", unless you need native fullscreen on more than one monitor.
-macOS enables it by default. With it enabled, users report these problems:
-
-* The wrong window can get the focus with several monitors. This is a bug in an Apple API.
-* The wrong borderless Alacritty window can get the focus, even with *one* monitor. This is a bug in
-  an Apple API.
-* Performance problems.
-* macOS can move the focus back on its own.
-
-With the setting enabled, a move to another monitor is also a move to another Space. The public
-APIs that AeroSpork uses do not know about Spaces, so they do not handle that move correctly.
+Keep "Displays have separate Spaces" on if you need to use another monitor while an app is in
+native fullscreen. If focus jumps or moves between displays fail, try turning it off. This is a
+system-wide change and requires logging out.
 
 |===
 | |"Displays have separate Spaces" enabled |"Displays have separate Spaces" disabled
@@ -1109,7 +1106,7 @@ APIs that AeroSpork uses do not know about Spaces, so they do not handle that mo
 
 |Stability and performance
 |Focus and performance problems can occur (see the list above)
-|The public Apple APIs are more stable, and so is AeroSpork
+|Moving between monitors stays within one Space
 
 |When the first monitor shows an app in native fullscreen
 |The second monitor works independently
@@ -1120,16 +1117,8 @@ APIs that AeroSpork uses do not know about Spaces, so they do not handle that mo
 |Shows only on the main monitor
 |===
 
-Native fullscreen creates a Space of its own, which brings back the problems above.
-
-To disable the setting, run this command, then log out and log in again:
-
-[source,bash]
-----
-defaults write com.apple.spaces spans-displays -bool true && killall SystemUIServer
-----
-
-Or disable it in System Settings > Desktop & Dock > Displays have separate Spaces.
+To change the setting, open System Settings > Desktop & Dock > Mission Control, then log out
+and back in. For a failed move, see <<fullscreen-move>> before changing your settings.
 
 With more than one monitor, the Monitors pane of the Settings window warns while the setting is on,
 and has a button that opens Desktop & Dock.
@@ -1176,6 +1165,19 @@ The mark and the record mean that another app owns the key.
 . Quit or reconfigure the other app. Software that listens to global keys, such as skhd,
   Karabiner-Elements and Raycast, is the usual cause.
 . If there is no mark and no record, check that your config loaded. See <<config-problem>>.
+
+[#fullscreen-move]
+=== A window will not move while another app is in fullscreen
+
+AeroSpork workspaces and macOS Spaces are separate. Native fullscreen uses its own Space.
+AeroSpork cannot move a native fullscreen window into a tiled workspace. To move that window,
+leave fullscreen first.
+
+If you want to move a different window behind the fullscreen app, switch to the desktop that
+shows it, focus it and retry the move. If it still fails, try again after leaving fullscreen.
+When reporting the problem, include the shortcut or command, which app was fullscreen, which
+window should have moved, the <<a-note-on-displays-have-separate-spaces,separate Spaces>> setting
+and the result of both attempts. Capture a <<verbose-tracing,trace>> during the failed move.
 
 [#config-problem]
 === [[is-my-config-the-problem]]Is my config the problem?
@@ -1251,7 +1253,7 @@ Each record has a category. To narrow the log, add the category to the predicate
 <<binding-does-nothing>>:
 
 `config`:: The startup record (the version, and whether verbose tracing is on), the config that
-loaded or that AeroSpork rejected, config warnings, hot-reload problems, `Hotkey <key> not
+loaded, a failed load or a warning count, hot-reload problems, `Hotkey <key> not
 registered`, an AeroSpace config found where no AeroSpork config exists, and a Settings change that
 AeroSpork could not save when its window closed.
 `server`:: The CLI socket, a second copy that exits because one already runs, and every CLI command
@@ -1313,11 +1315,18 @@ under "Read a debug build's logs".
 [#bug-report-contents]
 === [[what-to-include-in-a-bug-report]]What to include in a bug report
 
-Open an issue at https://github.com/wbsmolen/aerospork/issues/new?template=bug_report.md and attach:
+GitHub issues are public. Review every attachment first. Remove secrets, environment values,
+private commands, personal paths, window titles, display UUIDs and serial numbers. Older builds
+can include config values in logs. Use https://github.com/wbsmolen/aerospork/security/advisories/new[private reporting]
+for security problems.
+
+Open https://github.com/wbsmolen/aerospork/issues/new?template=bug_report.md[a bug report].
+Include only the relevant excerpts from the following items:
 
 . The output of `aerospork --version`. It prints the CLI version and the app version. If the two are
   different, say so.
-. The output of `aerospork config --config-path`, and the config file itself.
+. Your macOS version and the smallest config snippet that reproduces the issue. Check
+  `aerospork config --config-path` locally and say whether the built-in default was active.
 . The log from <<capture-logs>>, and the trace from <<verbose-tracing>> for a layout or focus
   problem.
 . The report from `~/Library/Logs/com.wbs.aerospork/`, if AeroSpork showed an internal error.
@@ -1334,9 +1343,8 @@ app does not.
 . For a window that floats when it should tile, or the other way round, a recording of what macOS
   reports about it. Run `aerospork debug-windows`, focus the window or make it appear, and run
   `aerospork debug-windows` again. See xref:commands.adoc#debug-windows[debug-windows].
-. For a problem with monitors or docking, the output of
-  `aerospork list-monitors --format '%{monitor-id} %{monitor-name} %{monitor-fingerprint}'`. Remove
-  the UUIDs if you do not want to publish them. They identify specific hardware.
+. For a problem with monitors or docking, the display arrangement and the output of
+  `aerospork list-monitors --format '%{monitor-id} %{monitor-width}x%{monitor-height}'`.
 
 [#config-reference]
 == Part 5. Config reference

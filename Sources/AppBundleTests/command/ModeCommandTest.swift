@@ -59,9 +59,9 @@ final class ModeCommandTest: XCTestCase {
     }
 
     /// Two callbacks switching A -> B -> A would otherwise loop forever.
-    func testAModeChangeInsideTheCallbackDoesNotFireAgain() async {
+    func testAModeChangeInsideTheCallbackDoesNotFireAgain() {
         withOnModeChanged()
-        await $refreshSessionEvent.withValue(.onModeChanged) { activateMode("resize") }
+        $refreshSessionEvent.withValue(.onModeChanged) { activateMode("resize") }
         assertEquals(fired, [])
         assertEquals(activeMode, "resize")
     }

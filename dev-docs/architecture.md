@@ -21,8 +21,6 @@ the section for an area before you change code in that area.
 | Window IDs | C shim over the private `_AXUIElementGetWindow` (`Sources/PrivateApi/`) |
 | Build | SwiftPM for the CLI and debug builds; XcodeGen plus `xcodebuild` for the `.app`, since SwiftPM cannot produce a bundle |
 
-The README section "Why these choices" gives the reasons for this stack.
-
 ## Modules
 
 | Path | What it holds |
@@ -596,7 +594,7 @@ writes at `.notice`, `.error` and `.fault`, which the unified log keeps, so
 `log show --last 1h --predicate 'subsystem == "com.wbs.aerospork"'` can answer a bug report later.
 
 **Rule.** Keep `AppLog` cheap and rare. Use it for the startup record, a config that loaded or was
-rejected, config warnings, bindings that did not register, socket events, a second copy that exits,
+rejected, warning counts, bindings that did not register, socket events, a second copy that exits,
 CLI commands that exited with an error (a run of identical failures is logged once, then once more with
 its count when it ends), and focus changes that AeroSpork made on its own (`session`).
 Never use it for each refresh or each window. **Reason.** It is unconditional, and the unified log

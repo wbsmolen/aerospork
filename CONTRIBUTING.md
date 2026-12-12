@@ -65,9 +65,10 @@ To run it before every push, turn on the hook in `script/git-hooks/` once, in yo
 git config core.hooksPath script/git-hooks
 ```
 
-The `pre-push` hook runs `./run-tests.sh` and stops the push when it fails. It passes
-`AEROSPORK_SWIFT` and `DEVELOPER_DIR` through, and checks your working tree, so commit or stash
-first. `git push --no-verify` skips it once.
+If Gitleaks is installed (`brew install gitleaks`), the hook scans the history of each branch
+or tag being pushed for secrets. It then runs `./run-tests.sh` against your working tree with
+`AEROSPORK_SWIFT` and `DEVELOPER_DIR` passed through. A failed check stops the push.
+Review the diff yourself for personal details that automated checks can miss.
 
 ## Open a pull request
 
@@ -141,5 +142,7 @@ Use it for a shortcut that is known to be good enough. Use a plain comment for e
 ## Report a bug
 
 Use the [bug report template](https://github.com/wbsmolen/aerospork/issues/new?template=bug_report.md).
-The guide, "Troubleshooting and bug reports", says which logs to attach and how to capture them. For
-a security problem, follow `SECURITY.md` instead.
+Share only the excerpts needed to reproduce the problem. Review logs, screenshots and Accessibility
+dumps for secrets and personal data. In test fixtures, replace home directories with `/Users/example`
+and use sample document names and titles. See the [troubleshooting guide](https://aerospork.app/docs/guide.html#troubleshooting)
+for capture steps. Report security problems [privately](SECURITY.md).

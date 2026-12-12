@@ -4,7 +4,7 @@
 /.site
 /.site-deploy
 /.man
-# IDK, AppCode randomly creates this EMPTY file. I have no idea what this is
+# Profiling output
 /default.profraw
 .DS_Store
 /.xcode-build
@@ -17,7 +17,7 @@
 # Xcode build products (may contain personal paths)
 /build
 
-# For whatever local files that developers might want to keep there (I personally keep a separate `generated-html` git worktree here)
+# Local files and generated previews
 /.local
 
 # XCode User settings
@@ -43,3 +43,20 @@ xcshareddata/
 
 # Browser-automation session dumps (page snapshots, console logs). Tooling output, not source.
 /.playwright-mcp
+
+# Local planning, credentials, signing material and diagnostic captures
+/.agents/
+/.beads/
+/.beads.gate.lock
+/.beads-credential-key
+/dev-docs/plans/
+.env
+.env.*
+!.env.example
+*.p12
+*.p8
+*.key
+*.mobileprovision
+/.aerospork*.toml*
+/tree.json
+/window.txt

@@ -14,7 +14,8 @@ struct WindowDetectedCallback: ConvenienceCopyable {
         var result: [String: Json] = [:]
         result["matcher"] = matcher.debugJson
         if let commands = rawRun {
-            result["commands"] = .string(commands.prettyDescription)
+            // Reports are often posted publicly. Arguments can include private workspace or display names.
+            result["commands"] = .array(commands.map { .string($0.info.kind.rawValue) })
         }
         return .dict(result)
     }

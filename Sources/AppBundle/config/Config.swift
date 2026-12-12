@@ -28,8 +28,7 @@ func gitRootAbove(_ start: URL) -> URL? {
 ///
 /// A missing default config is recoverable and already handled: `defaultConfig` falls back to the
 /// hardcoded `Config()` when this URL is unreadable. So return a URL that simply does not exist and
-/// let that path do its job. (Same failure mode as Lander's top crasher — a trapping lookup where a
-/// defaulted one was correct.)
+/// let that path do its job.
 func getDefaultConfigUrlFromProject(startingAt path: URL = URL(filePath: #filePath)) -> URL {
     guard let projectRoot = gitRootAbove(path) else {
         debugLog("No '.git' ancestor above \(path.path); falling back to hardcoded default config")

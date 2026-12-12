@@ -29,6 +29,8 @@ struct MoveNodeToWorkspaceCommand: Command {
 
 @MainActor
 func moveWindowToWorkspace(_ window: Window, _ targetWorkspace: Workspace, _ io: CmdIo, focusFollowsWindow: Bool, failIfNoop: Bool, index: Int = INDEX_BIND_LAST) -> Bool {
+    debugLog("MOVE: window \(window.windowId), parent \(window.parent.map { String(describing: $0.kind) } ?? "none"), "
+        + "background tab \(window.isBackgroundTab), same workspace \(window.nodeWorkspace == targetWorkspace)")
     // macOS owns a native-fullscreen or hidden-app window: binding it into the target's tiles would give
     // the target a tile for a window in its own Space (or hidden), and leave a stale away slot behind.
     // Refused like `move` refuses it. A rule on a brand-new window is unaffected: registration binds it

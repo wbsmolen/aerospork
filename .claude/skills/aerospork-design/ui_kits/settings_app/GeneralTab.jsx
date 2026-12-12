@@ -22,7 +22,7 @@ function GeneralTab({ s, set }) {
       </FormSection>
 
       <FormSection header={<SectionLabel title="Layout" sf="rectangle.split.3x1" />}
-        footer="Auto gives wide monitors a horizontal split and tall monitors a vertical one. Layout and split direction apply to new workspaces; existing ones keep theirs. The accordion peek is how much of the window behind stays visible; 0 stacks them exactly. It applies to any accordion container, not just new workspaces.">
+        footer="Layout and split direction apply to new workspaces. Auto starts with columns on wide displays and rows on tall ones. Beside shares the row. Nested alternates splits by default. Longer side splits wide tiles into columns and tall tiles into rows. Set Accordion peek to 0 to hide the windows behind the front one.">
         <LabeledContent label="New workspaces use">
           <SegmentedPicker options={[{ value: 'tiles', label: 'Tiles' }, { value: 'accordion', label: 'Accordion' }]}
             value={s.layout} onChange={(v) => set('layout', v)} />
@@ -30,6 +30,10 @@ function GeneralTab({ s, set }) {
         <LabeledContent label="Split direction">
           <SegmentedPicker options={[{ value: 'auto', label: 'Auto' }, { value: 'horizontal', label: 'Horizontal' }, { value: 'vertical', label: 'Vertical' }]}
             value={s.orientation} onChange={(v) => set('orientation', v)} />
+        </LabeledContent>
+        <LabeledContent label="New windows open">
+          <SegmentedPicker options={[{ value: 'sibling', label: 'Beside' }, { value: 'nest', label: 'Nested' }, { value: 'longer-side', label: 'Longer side' }]}
+            value={s.newWindowPlacement} onChange={(v) => set('newWindowPlacement', v)} />
         </LabeledContent>
         <NumberField title="Accordion peek" value={s.accordionPadding} onChange={(v) => set('accordionPadding', v)} />
       </FormSection>

@@ -13,9 +13,7 @@ final class MoveNodeToMonitorCommandTest: XCTestCase {
         assertEquals(parseCommand("move-node-to-monitor --fail-if-noop left").errorOrNil, "--fail-if-noop is incompatible with (left|down|up|right|next|prev)")
     }
 
-    /// The same refusal as `move-node-to-workspace`, which it goes through: a native-fullscreen window stays in
-    /// its Space instead of becoming a tile on the other monitor.
-    func testANativeFullscreenWindowIsRefused() async throws {
+    private func fullScreenOnLeft() -> (Workspace, Workspace, TestWindow) {
         let left = Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080)
         let right = Rect(topLeftX: 1920, topLeftY: 0, width: 1920, height: 1080)
         testMonitors = [
@@ -29,6 +27,38 @@ final class MoveNodeToMonitorCommandTest: XCTestCase {
         window.layoutReason = .macos(prevParentKind: .tilingContainer, prevWorkspaceName: source.name)
         window.leaveTilesForMacos(source.macOsNativeFullscreenWindowsContainer, adaptiveWeight: WEIGHT_DOESNT_MATTER)
 
+        return (source, target, window)
+    }
+
+    /// #82 distinguishes the fullscreen window from a different window behind it. Exercise the
+    /// implicit hotkey target after an app switch, with both workspaces already visible.
+    func testMovingTheNewlyFocusedWindowLeavesFullscreenAlone() async throws {
+        let (source, target, video) = fullScreenOnLeft()
+        let browser = TestWindow.new(id: 2, parent: source.rootTilingContainer)
+        resetFocusCacheForTests()
+        let previousApp = appForTests
+        appForTests = TestApp.shared
+        defer {
+            TestApp.shared.focusedWindow = nil
+            appForTests = previousApp
+            resetFocusCacheForTests()
+        }
+        TestApp.shared.focusedWindow = video
+        try await syncFocusFromMacOs()
+        TestApp.shared.focusedWindow = browser
+        try await syncFocusFromMacOs()
+        XCTAssertTrue(focus.windowOrNil === browser)
+
+        let result = try await parseCommand("move-node-to-monitor right").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        assertEquals(result.exitCode, 0)
+        XCTAssertTrue(browser.nodeWorkspace === target)
+        XCTAssertTrue(video.parent === source.macOsNativeFullscreenWindowsContainer)
+    }
+
+    /// The same refusal as `move-node-to-workspace`, which it goes through: a native-fullscreen window stays in
+    /// its Space instead of becoming a tile on the other monitor.
+    func testANativeFullscreenWindowIsRefused() async throws {
+        let (source, target, window) = fullScreenOnLeft()
         let result = try await parseCommand("move-node-to-monitor --window-id 1 right").cmdOrDie.run(.defaultEnv, .emptyStdin)
 
         assertEquals(result.exitCode, 1)

@@ -19,7 +19,8 @@ aerospork debug-windows [-h|--help] --tree
 
 // tag::body[]
 `debug-windows` records what the macOS Accessibility API reports about windows.
-Attach its output to a bug report about a window that AeroSpork handles wrongly, for example a window that floats when it should tile.
+Review the output before sharing excerpts. It can contain window titles, file paths, app details
+and window rules. The tree also includes workspace names and display UUIDs.
 
 To record a session:
 

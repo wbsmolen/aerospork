@@ -58,6 +58,13 @@ anywhere, stored beyond what is described below, or shared with anyone.</p>
 <p>All of it stays on your Mac. Uninstalling the app leaves these files behind. Delete them if you
 want them gone.</p>
 
+<h2>Diagnostics</h2>
+<p>AeroSpork writes startup, configuration, command failure and window management events to the
+macOS unified log. Entries can include file paths, app identifiers, workspace names and window IDs.
+Verbose tracing is optional. Reports you generate with <code>debug-windows</code> can also include
+window titles, document paths, display identifiers and window rules. AeroSpork does not upload
+these reports. Review them before sharing excerpts in a public issue.</p>
+
 <h2>The update check</h2>
 <p>Automatic update checks are <strong>off</strong> when you install AeroSpork. It asks about them
 once, on its second launch, and nothing is requested until you either allow them or choose
@@ -99,7 +106,7 @@ history is in the
 so you can see exactly what changed and when.</p>
 
 <footer>
-  <p>Last updated 12 November 2026. Questions, or something here that does not match what you observe:
+  <p>Last updated 12 December 2026. Questions, or something here that does not match what you observe:
   <a href="https://github.com/wbsmolen/aerospork/issues">open an issue</a>. Security reports have
   their own route in <a href="https://github.com/wbsmolen/aerospork/blob/main/SECURITY.md">SECURITY.md</a>.</p>
   <p><a href="/">AeroSpork</a> · MIT licensed</p>

@@ -548,6 +548,21 @@ final class ConfigTest: XCTestCase {
         assertNil(ConfigurationWriter.refusal(rendered: Self.lossyConfigSample, base: Self.lossyConfigSample, from: loaded))
     }
 
+    func testLongerSidePickerChangesOnlyPlacementAndRoundTrips() {
+        let base = "new-window-placement = 'nest' # placement\n" + Self.lossyConfigSample + "\n"
+        let vm = ConfigurationViewModel()
+        vm.load(fromText: base)
+        vm.binding(\.settings.general.newWindowPlacement).wrappedValue = "longer-side"
+        vm.cancelPendingAutoSave()
+        let rendered = ConfigurationWriter.render(baseText: base, from: vm)
+        XCTAssertEqual(rendered, base.replacingOccurrences(of: "'nest'", with: "'longer-side'"))
+        XCTAssertNil(ConfigurationWriter.refusal(rendered: rendered, base: base, from: vm))
+        XCTAssertNil(ConfigurationWriter.validate(rendered))
+        vm.load(fromText: rendered)
+        XCTAssertEqual(vm.settings.general.newWindowPlacement, "longer-side")
+        XCTAssertEqual(ConfigurationWriter.render(baseText: rendered, from: vm), rendered)
+    }
+
     /// The same invariant, on a file that ends with a newline.
     ///
     /// The sample above does not end with one, because a Swift `"""` literal has no trailing

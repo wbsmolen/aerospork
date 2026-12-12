@@ -1,6 +1,7 @@
 import AppKit
 import Common
 import os
+import PrivateApi
 
 /// Per-element AX message timeout, in seconds.
 ///
@@ -308,21 +309,23 @@ final class MacApp: AbstractApp {
         let windowId: UInt32?
         do {
             windowId = try await thread?.runInLoop { [axObserver, axApp, windows] job in
-                // Not `get(Ax.focusedWindowAttr)`, which collapses every failure to nil. An app that
-                // misses `axMessagingTimeout` has not said it has no focused window, and reporting it as
-                // if it had spends `updateFocusCache`'s record of what macOS last said -- so the app's
-                // next, stale answer reads as a focus change and bounces the user back across a workspace
-                // switch. On macOS 26 and 27 a busy app's read fails `.cannotComplete` after
-                // the full timeout. (A window AeroSpork does not know yet costs a second AX call,
-                // `_AXUIElementGetWindow`, which can still time out and read as nil; not covered.)
                 var raw: AnyObject?
                 let error = AXUIElementCopyAttributeValue(axApp.threadGuarded, Ax.focusedWindowAttr.key as CFString, &raw)
-                // Without Accessibility access every read fails `.apiDisabled`, which is no answer either.
-                if error == .cannotComplete || error == .apiDisabled { throw NativeFocusUnknown() }
-                let element = error == .success ? raw.flatMap { CFGetTypeID($0) == AXUIElementGetTypeID() ? ($0 as! AXUIElement) : nil } : nil
-                let axWindow = identifyWindows(element.map { [$0] } ?? [], known: knownElements(windows.threadGuarded)).first
-                    .flatMap { windows.threadGuarded.getOrRegisterAxWindow(windowId: $0.windowId, $0.ax, axObserver.threadGuarded) }
-                return axWindow?.windowId
+                guard try focusReadSucceeded(error), let raw, CFGetTypeID(raw) == AXUIElementGetTypeID() else {
+                    debugLog("FOCUS: no focused window, AX result \(error.rawValue)")
+                    return nil
+                }
+                let element = raw as! AXUIElement
+                let known = windows.threadGuarded.first { $0.value.ax == element }?.key
+                guard let id = try resolveFocusedWindowId(known: known, read: { _AXUIElementGetWindow(element, &$0) }) else {
+                    debugLog("FOCUS: focused element has no window ID")
+                    return nil
+                }
+                guard windows.threadGuarded.getOrRegisterAxWindow(windowId: id, element, axObserver.threadGuarded) != nil else {
+                    debugLog("FOCUS: could not register window \(id)")
+                    return nil
+                }
+                return id
             }
         } catch let unknown as NativeFocusUnknown {
             MacApp.timedOutThisPass.insert(pid)

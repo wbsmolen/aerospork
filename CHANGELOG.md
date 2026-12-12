@@ -15,6 +15,21 @@ How to write this file. script/publish-release.sh reads the section of the versi
 - Do not reword a published section. The GitHub release and the appcast keep their own copies. Fix only a factual error.
 -->
 
+## Unreleased
+
+### Changed
+
+- Verbose tracing now shows the window IDs reported by macOS and used by AeroSpork, and whether a move targeted a fullscreen, hidden or background window.
+
+### Fixed
+
+- If macOS times out while identifying a newly focused window, AeroSpork keeps its last focus information so a late reply does not undo a workspace switch.
+
+### Security
+
+- Config errors and warnings no longer quote config values in the unified log. Settings still shows the details.
+- `debug-windows` lists the commands in matching window rules without their arguments. Review the output for personal information before sharing it.
+
 ## 1.7.0 (2026-12-12)
 
 With `new-window-placement = 'longer-side'`, a new window splits the focused tile across its longer side, so a wide monitor fills with columns instead of thin strips.

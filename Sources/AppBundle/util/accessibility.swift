@@ -277,6 +277,22 @@ func identifyWindows<E: AxUiElementMock & Hashable>(
     }
 }
 
+/// Both steps of a focus read can time out. Only a definite answer may clear the focus cache.
+func focusReadSucceeded(_ error: AXError) throws -> Bool {
+    if error == .cannotComplete || error == .apiDisabled {
+        debugLog("FOCUS: unanswered AX read, result \(error.rawValue)")
+        throw NativeFocusUnknown()
+    }
+    return error == .success
+}
+
+/// A single focused element needs neither a reverse index of all windows nor an AX call on a hit.
+func resolveFocusedWindowId(known: UInt32?, read: (inout CGWindowID) -> AXError) throws -> UInt32? {
+    if let known { return known }
+    var id = CGWindowID()
+    return try focusReadSucceeded(read(&id)) ? id : nil
+}
+
 extension AXUIElement: AxUiElementMock {
     func get<Attr: ReadableAttr>(_ attr: Attr) -> Attr.T? {
         let state = signposter.beginInterval(#function, id: signposter.makeSignpostID(), "attr: \(attr.key) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")

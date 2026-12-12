@@ -2403,6 +2403,7 @@ function SettingsApp({ framed = true, initialTab = "general", banner = null, wid
     dockIcon: false,
     layout: "tiles",
     orientation: "auto",
+    newWindowPlacement: "sibling",
     accordionPadding: 30,
     flatten: true,
     alternate: true,
@@ -2791,7 +2792,7 @@ function GeneralTab({
       title: "Layout",
       sf: "rectangle.split.3x1"
     }),
-    footer: "Auto gives wide monitors a horizontal split and tall monitors a vertical one. Layout and split direction apply to new workspaces; existing ones keep theirs. The accordion peek is how much of the window behind stays visible; 0 stacks them exactly. It applies to any accordion container, not just new workspaces."
+    footer: "Layout and split direction apply to new workspaces. Auto starts with columns on wide displays and rows on tall ones. Beside shares the row. Nested alternates splits by default. Longer side splits wide tiles into columns and tall tiles into rows. Set Accordion peek to 0 to hide the windows behind the front one."
   }, /*#__PURE__*/React.createElement(LabeledContent, {
     label: "New workspaces use"
   }, /*#__PURE__*/React.createElement(SegmentedPicker, {
@@ -2819,6 +2820,21 @@ function GeneralTab({
     }],
     value: s.orientation,
     onChange: v => set('orientation', v)
+  })), /*#__PURE__*/React.createElement(LabeledContent, {
+    label: "New windows open"
+  }, /*#__PURE__*/React.createElement(SegmentedPicker, {
+    options: [{
+      value: 'sibling',
+      label: 'Beside'
+    }, {
+      value: 'nest',
+      label: 'Nested'
+    }, {
+      value: 'longer-side',
+      label: 'Longer side'
+    }],
+    value: s.newWindowPlacement,
+    onChange: v => set('newWindowPlacement', v)
   })), /*#__PURE__*/React.createElement(NumberField, {
     title: "Accordion peek",
     value: s.accordionPadding,

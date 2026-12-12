@@ -39,7 +39,7 @@ struct ReloadConfigCommand: Command {
             logConfigLoaded(url, warnings)
             return true
         case .failure(let msg):
-            AppLog.config.error("Config not loaded: \(msg, privacy: .public)")
+            AppLog.config.error("Config not loaded. Run aerospork reload-config --dry-run for details.")
             stdout.append(msg)
             if !args.noGui {
                 showMessageInGui(
@@ -75,11 +75,10 @@ struct ReloadConfigCommand: Command {
 }
 
 /// The single most useful line in a bug report: which file the running app is actually on.
-/// `readConfig` already prints warnings, but only to stderr -- and a .app launched by launchd has
-/// nowhere for stderr to go, so that record did not survive the session.
+/// Diagnostics can quote config values, including secrets. Keep the details in Settings and the CLI.
 @MainActor private func logConfigLoaded(_ url: URL, _ warnings: [String]) {
     AppLog.config.notice("Config loaded: \(url.path, privacy: .public)")
-    for warning in warnings {
-        AppLog.config.notice("Config warning: \(warning, privacy: .public)")
+    if !warnings.isEmpty {
+        AppLog.config.notice("Config warnings: \(warnings.count, privacy: .public). Open Settings for details.")
     }
 }
