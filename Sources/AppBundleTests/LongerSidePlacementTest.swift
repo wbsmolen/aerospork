@@ -26,6 +26,8 @@ final class LongerSidePlacementTest: XCTestCase {
         setUpWorkspacesForTests() // resets the config too
         config.gaps = .zero
         config.newWindowPlacement = placement
+        config.enableNormalizationFlattenContainers = true
+        config.enableNormalizationOppositeOrientationForNestedContainers = true
         let rect = Rect(topLeftX: 0, topLeftY: 0, width: width, height: height)
         testMonitors = [MonitorImpl(monitorAppKitNsScreenScreensId: 1, name: "Test Monitor", rect: rect, visibleRect: rect)]
         root.changeOrientation(width >= height ? .h : .v)
@@ -54,7 +56,7 @@ final class LongerSidePlacementTest: XCTestCase {
 
     private func width(_ window: Window) -> CGFloat { window.lastAppliedLayoutPhysicalRect.orDie().width }
 
-    /// The owner's 5120x1440: window 3 takes half of window 2 in the row, as a column, and window 4 splits that
+    /// At 5120x1440, window 3 takes half of window 2 in the row, as a column, and window 4 splits that
     /// column into rows. `nest` gives window 3 a 2560x720 strip instead.
     func testAnUltrawideGetsColumns() async throws {
         monitor(5120, 1440)
@@ -72,10 +74,8 @@ final class LongerSidePlacementTest: XCTestCase {
         assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2), .v_tiles([.window(3), .window(4)])]))
     }
 
-    /// Below 2:1 every halving keeps a tile's sides within a factor of two, so the longer side is always the one
-    /// `nest`'s alternation picks: on these monitors the two build the same tree, which is why nobody on an
-    /// ordinary monitor sees a difference until they resize.
-    func testTheSameTreeAsNestOnMonitorsNarrowerThan2to1() async throws {
+    /// Auto orientation, equal splits and no gaps or minimums. A custom layout can change the tile's shape.
+    func testAlternatesLikeNestOnCommonScreenSizes() async throws {
         let sizes: [(CGFloat, CGFloat)] = [(1920, 1080), (1920, 1200), (1600, 1200), (2160, 1440), (1080, 1920), (1200, 1920), (2560, 2880), (1512, 982)]
         for (width, height) in sizes {
             for count in 2 ... 8 {
@@ -104,6 +104,21 @@ final class LongerSidePlacementTest: XCTestCase {
             XCTAssertEqual(width(first), 2560, accuracy: 1)
             XCTAssertEqual(width(second), 2560, accuracy: 1)
         }
+    }
+
+    func testClosingANestedSplitRestoresTheResizedRow() async throws {
+        monitor(1920, 1080)
+        let first = try await open(1)
+        let second = try await open(2)
+        first.setWeight(.h, 1120)
+        second.setWeight(.h, 800)
+        try await workspace.layoutWorkspace()
+        let third = try await open(3)
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .v_tiles([.window(2), .window(3)])]))
+        try await close(third)
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2)]))
+        XCTAssertEqual(width(first), 1120, accuracy: 1)
+        XCTAssertEqual(width(second), 800, accuracy: 1)
     }
 
     /// A tile that left the row gets nothing back: the row shares the space, as for any close.
@@ -171,25 +186,50 @@ final class LongerSidePlacementTest: XCTestCase {
         assertEquals(root.layoutDescription, .h_accordion([.window(1), .window(2), .window(3)]))
     }
 
-    /// Eight windows deep on a 1080p monitor with the default gaps and app minimums: every frame stays on the
-    /// monitor with a positive size. If this ever fails, the split needs a floor (a tile too small to halve joins
-    /// the row instead).
-    func testDeepSplitsStayOnTheMonitor() async throws {
+    func testLongerSideStillSplitsTheTileWithNormalizationOff() async throws {
+        monitor(5120, 1440)
+        config.enableNormalizationFlattenContainers = false
+        config.enableNormalizationOppositeOrientationForNestedContainers = false
+        let first = try await open(1)
+        let second = try await open(2)
+        let third = try await open(3)
+        XCTAssertEqual(width(first), 2560, accuracy: 1)
+        XCTAssertEqual(width(second), 1280, accuracy: 1)
+        try await close(third)
+        XCTAssertEqual(width(second), 2560, accuracy: 1)
+    }
+
+    func testASquareTileTurnsTheSplit() async throws {
+        monitor(2160, 1080)
+        for id in 1 ... 3 { try await open(UInt32(id)) }
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .v_tiles([.window(2), .window(3)])]))
+    }
+
+    /// A changed row forgets previously observed minimums. Simulate fresh measurements after each
+    /// insertion, then check the settled frames, including the gaps in the bundled config.
+    func testDeepSplitsStaySeparateAndOnScreen() async throws {
         monitor(1920, 1080)
-        config.gaps = Config().gaps
+        config.gaps = defaultConfig.gaps
+        let screen = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+        let minimum = CGSize(width: 200, height: 120)
         var windows: [LayoutTestWindow] = []
         for id in 1 ... 8 {
-            let window = try await open(UInt32(id))
-            window.observedMinSize = CGSize(width: 200, height: 120)
-            windows.append(window)
-        }
-        try await workspace.layoutWorkspace()
-        let screen = CGRect(x: 0, y: 0, width: 1920, height: 1080)
-        for window in windows {
-            let size = window.appliedSizes.last.orDie()
-            XCTAssertGreaterThan(size.width, 0, "window \(window.windowId)")
-            XCTAssertGreaterThan(size.height, 0, "window \(window.windowId)")
-            XCTAssertTrue(screen.contains(window.appliedFrames.last.orDie()), "window \(window.windowId): \(window.appliedFrames.last.orDie())")
+            windows.append(try await open(UInt32(id)))
+            for window in windows {
+                window.observedMinSize = minimum
+                window.resetRecording()
+            }
+            try await workspace.layoutWorkspace()
+            var frames: [CGRect] = []
+            for window in windows {
+                let frame = window.singleAppliedFrame()
+                let size = try XCTUnwrap(window.appliedSizes.last)
+                XCTAssertGreaterThanOrEqual(size.width, minimum.width)
+                XCTAssertGreaterThanOrEqual(size.height, minimum.height)
+                XCTAssertTrue(screen.contains(frame), "window \(window.windowId): \(frame)")
+                XCTAssertFalse(frames.contains(where: frame.intersects), "overlap after opening window \(id): \(frame)")
+                frames.append(frame)
+            }
         }
     }
 

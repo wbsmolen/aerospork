@@ -326,7 +326,7 @@ extension Window {
         let orientation: Orientation
         if config.newWindowPlacement == .longerSide {
             // Across the longer side. An exact square, or a tile not laid out yet, turns the split as `nest` does,
-            // so the two build the same tree on every monitor narrower than 2:1.
+            // without depending on monitor aspect ratio.
             orientation = if let rect = tile.lastAppliedLayoutVirtualRect, rect.width != rect.height {
                 rect.width > rect.height ? .h : .v
             } else {

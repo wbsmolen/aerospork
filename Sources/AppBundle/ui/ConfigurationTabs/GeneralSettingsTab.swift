@@ -66,7 +66,7 @@ struct GeneralSettingsTab: View {
             } header: {
                 SectionLabel("Layout", "rectangle.split.3x1")
             } footer: {
-                SettingsHint("Auto gives wide monitors a horizontal split and tall monitors a vertical one. Layout and split direction apply to new workspaces; existing ones keep theirs. Nested and longer side split the focused window's tile between it and the new window, so the other windows keep their size: nested turns the split each time, and longer side cuts across the tile's longer side, so a wide monitor gets columns instead of thin strips. Beside gives every window in the row a narrower share. The accordion peek is how much of the window behind stays visible; 0 stacks them exactly. It applies to any accordion container, not just new workspaces.")
+                SettingsHint("Layout and split direction apply to new workspaces. Auto starts with columns on wide displays and rows on tall ones. Beside shares the row. Nested alternates splits by default. Longer side splits wide tiles into columns and tall tiles into rows. Set Accordion peek to 0 to hide the windows behind the front one.")
             }
 
             Section {
