@@ -49,4 +49,16 @@ final class LogContractTest: XCTestCase {
         let line = try XCTUnwrap(source.split(separator: "\n").first { $0.contains(" not registered") }, "the guide quotes `Hotkey <key> not registered`")
         XCTAssertTrue(line.contains(#"AppLog.config.error("Hotkey \("#), "the record must start `Hotkey <key>` and go to the config category")
     }
+
+    /// The bug template kept the restart-with-`launchctl` steps after the guide moved to `debug-log`, and a
+    /// reporter could not get a trace from them (#82). The template switches tracing the way the guide does.
+    func testTheBugTemplateTracesTheWayTheGuideDoes() throws {
+        let template = try String(contentsOf: projectRoot.appending(path: ".github/ISSUE_TEMPLATE/bug_report.md"), encoding: .utf8)
+        let guide = try String(contentsOf: projectRoot.appending(path: "docs/guide.adoc"), encoding: .utf8)
+        for step in ["aerospork debug-log on", "aerospork debug-log off", #"log stream --debug --predicate 'subsystem == "com.wbs.aerospork"'"#] {
+            XCTAssertTrue(guide.contains(step), "the guide no longer says `\(step)`")
+            XCTAssertTrue(template.contains(step), "the bug template does not say `\(step)`, which the guide does")
+        }
+        XCTAssertFalse(template.contains("launchctl"), "the bug template restarts AeroSpork to trace; `debug-log` needs no restart")
+    }
 }

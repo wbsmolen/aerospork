@@ -37,7 +37,7 @@ checked=0
 zsh -c 'autoload -Uz compinit; compinit -u; source ./shell-completion/zsh/_aerospork' && checked=$((checked + 1))
 
 # not-outdated-bash is a setup.sh shim over whatever `bash` was on PATH before it got reset.
-if /usr/bin/which not-outdated-bash > /dev/null && not-outdated-bash --version | grep -q 'version [5-9]'; then
+if /usr/bin/which not-outdated-bash > /dev/null && not-outdated-bash --version | grep 'version [5-9]' > /dev/null; then
     not-outdated-bash -c 'source ./shell-completion/bash/aerospork' && checked=$((checked + 1))
 else
     echo "skip: bash >= 5 not found, cannot syntax-check shell-completion/bash/aerospork" > /dev/stderr

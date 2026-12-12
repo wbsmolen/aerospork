@@ -143,7 +143,7 @@ for key in SUEnableDownloaderService SUEnableInstallerLauncherService; do
     fi
 done
 rm -rf "$sparkle_framework/XPCServices" "$sparkle_framework/Versions/Current/XPCServices"
-cp -r "$cli_bin_path/aerospork" .release
+cp -R "$cli_bin_path/aerospork" .release
 
 ################
 ### SIGN CLI ###
@@ -326,7 +326,7 @@ check-package-contents() {
 # enforces. An unsigned stray still fails, which is the case the original check was written for.
 while IFS= read -r bundle_file; do
     case "$bundle_file" in .release/AeroSpork.app/Contents/MacOS/*) continue ;; esac
-    file -b "$bundle_file" | grep -q 'Mach-O' || continue
+    file -b "$bundle_file" | grep 'Mach-O' > /dev/null || continue
     if ! codesign -v --strict "$bundle_file" > /dev/null 2>&1; then
         echo "!!! Unsigned nested binary will fail notarization: $bundle_file !!!"
         codesign -dv "$bundle_file" 2>&1 | head -3
@@ -335,7 +335,7 @@ while IFS= read -r bundle_file; do
 done < <(find .release/AeroSpork.app -type f)
 
 check-universal-binary() {
-    if ! file "$1" | grep --fixed-string -q "Mach-O universal binary with 2 architectures: [x86_64:Mach-O 64-bit executable x86_64] [arm64"; then
+    if ! file "$1" | grep --fixed-string "Mach-O universal binary with 2 architectures: [x86_64:Mach-O 64-bit executable x86_64] [arm64" > /dev/null; then
         echo "$1 is not a universal binary"
         exit 1
     fi
