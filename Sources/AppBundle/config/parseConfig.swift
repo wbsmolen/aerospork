@@ -172,8 +172,19 @@ private let configParser: [String: any ParserProtocol<Config>] = [
 
     "default-root-container-layout": Parser(\.defaultRootContainerLayout, parseLayout),
     "default-root-container-orientation": Parser(\.defaultRootContainerOrientation, parseDefaultContainerOrientation),
-    "new-window-placement": Parser(\.newWindowPlacement) { raw, backtrace in
-        parseString(raw, backtrace).flatMap { parseEnum($0, NewWindowPlacement.self).toParsedToml(backtrace) }
+    // A value this version does not know warns and opens windows beside the focused one. A refusal would cost the
+    // user every other key: after going back from a release that added a value, the whole config fell back to
+    // the bundled default. The wrong type still refuses.
+    "new-window-placement": Parser(\.newWindowPlacement) { raw, backtrace, errors -> NewWindowPlacement in
+        switch parseString(raw, backtrace) {
+            case .failure(let error):
+                errors.append(error)
+                return .sibling
+            case .success(let value):
+                if let placement = NewWindowPlacement(rawValue: value) { return placement }
+                errors.append(.deprecation(backtrace, "new-window-placement: '\(value)' is not a value this version knows (\(NewWindowPlacement.unionLiteral)). New windows open beside the focused one, as with 'sibling'."))
+                return .sibling
+        }
     },
 
     "start-at-login": Parser(\.startAtLogin, parseBool),

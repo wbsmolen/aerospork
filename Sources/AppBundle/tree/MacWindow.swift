@@ -74,6 +74,10 @@ final class MacWindow: Window {
                 // is a request to run at startup, so those still do.
                 if !isNewTab { try await tryOnWindowDetected(window, onlyStartupRules: isRemembered) }
                 window.applyNewWindowPlacement(isRemembered: isRemembered, isNewTab: isNewTab)
+                if window.isPopup, !isRemembered, !isNewTab, !isStartup {
+                    window.placesWhenPromoted = true
+                    window.tileAtRegistration = workspace.mostRecentWindowRecursive?.windowId
+                }
             }
         }
         // A window that arrives looking like a popup is re-checked by `validateStillPopups` -- but only
@@ -301,13 +305,17 @@ extension Window {
     /// Never for a window from workspace memory (the file has its place), a new native tab (it took its
     /// group's tile), or the windows already open at startup. A window macOS gives back comes through
     /// `takeAwaySlot`, and `layout tiling` through `relayoutWindow`: neither calls this.
+    ///
+    /// Also called once more for a window that looked like a popup and turned out not to be one, with the tile
+    /// focused when it appeared (`placeWhenPromoted`). That tile wins while it is on the window's workspace.
     @MainActor
-    func applyNewWindowPlacement(isRemembered: Bool, isNewTab: Bool) {
+    func applyNewWindowPlacement(isRemembered: Bool, isNewTab: Bool, besideTileId: UInt32? = nil) {
         guard config.newWindowPlacement == .nest, !isRemembered, !isNewTab, !isStartup,
               layoutReason == .standard, parent is TilingContainer, let workspace = nodeWorkspace else { return }
         let own = unbindFromParent()
+        let chosen = besideTileId.flatMap { Window.get(byId: $0) }.flatMap { $0.nodeWorkspace === workspace ? $0 : nil }
         // Alone in its container, the tile already is that container's whole space: nesting would only flip it.
-        guard let tile = workspace.mostRecentWindowRecursive, let row = tile.parent as? TilingContainer,
+        guard let tile = chosen ?? workspace.mostRecentWindowRecursive, let row = tile.parent as? TilingContainer,
               row.layout == .tiles, row.children.count > 1
         else {
             bind(to: own.parent, adaptiveWeight: own.adaptiveWeight, index: own.index)
@@ -322,6 +330,15 @@ extension Window {
         let nest = TilingContainer(parent: row, adaptiveWeight: place.adaptiveWeight, orientation, .tiles, index: place.index)
         tile.bind(to: nest, adaptiveWeight: WEIGHT_AUTO, index: 0)
         bind(to: nest, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+    }
+
+    /// The placement a window that looked like a popup missed at registration, now that `validateStillPopups` has
+    /// found it is a window. Once: after this it is an ordinary tile.
+    @MainActor
+    func placeWhenPromoted() {
+        guard placesWhenPromoted else { return }
+        placesWhenPromoted = false
+        applyNewWindowPlacement(isRemembered: false, isNewTab: false, besideTileId: tileAtRegistration)
     }
 }
 

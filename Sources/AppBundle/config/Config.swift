@@ -100,7 +100,7 @@ struct Config: ConvenienceCopyable {
     var automaticallyUnhideMacosHiddenApps: Bool = false
     var accordionPadding: Int = 30
     var enableNormalizationOppositeOrientationForNestedContainers: Bool = true
-    /// Where a new tiled window goes. See `Window.nestWithTileItOpenedBeside`.
+    /// Where a new tiled window goes. See `MacWindow.applyNewWindowPlacement`.
     var newWindowPlacement: NewWindowPlacement = .sibling
     /// Deprecated, but honoured -- `focus.swift` spawns it on every workspace change.
     var execOnWorkspaceChange: [String] = []
