@@ -9,6 +9,27 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <description>Updates for AeroSpork, an i3-like tiling window manager for macOS.</description>
         <language>en</language>
         <item>
+            <title>1.7.0</title>
+            <pubDate>Sat, 12 Dec 2026 16:35:40 -0600</pubDate>
+            <link>https://github.com/wbsmolen/aerospork</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
+            <sparkle:version>1.7.0</sparkle:version>
+            <sparkle:shortVersionString>1.7.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<p>With <code>new-window-placement = &#x27;longer-side&#x27;</code>, a new window splits the focused tile across its longer side, so a wide monitor fills with columns instead of thin strips.</p>
+<h3>Upgrade notes</h3>
+<ul>
+<li>If your config sets <code>new-window-placement = &#x27;longer-side&#x27;</code> and you go back to 1.6.1 or earlier, that version refuses the whole config and runs the default config. Version 1.6.2 only warns and opens new windows beside the focused one.</li>
+</ul>
+<h3>Added</h3>
+<ul>
+<li><code>new-window-placement = &#x27;longer-side&#x27;</code> splits the focused window&#x27;s tile between it and the new window, across the tile&#x27;s longer side. On a monitor narrower than 2:1 the result is the same as <code>nest</code>. On an ultrawide, the first windows open as columns. The other windows keep their size, and when the new window closes, the window it split from gets its space back. Settings, General, lists it as Longer side.</li>
+</ul>
+<p><a href="https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md">Changes in earlier versions</a></p>
+]]></description>
+            <enclosure url="https://github.com/wbsmolen/aerospork/releases/download/v1.7.0/AeroSpork-1.7.0.zip" length="7623842" type="application/octet-stream" sparkle:edSignature="WsBcXJ6zvZr0WtXX8qwGgmb85GqeUi7UIPJmNgEMGXaHammOMJKc/ZTPSQJ8/WKjsXiTzLniWKs4C7+8PHf2Cw=="/>
+        </item>
+        <item>
             <title>1.6.2</title>
             <pubDate>Sat, 12 Dec 2026 16:25:15 -0600</pubDate>
             <link>https://github.com/wbsmolen/aerospork</link>
@@ -48,76 +69,9 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 ]]></description>
             <enclosure url="https://github.com/wbsmolen/aerospork/releases/download/v1.6.1/AeroSpork-1.6.1.zip" length="7619591" type="application/octet-stream" sparkle:edSignature="bNAu8wTdxK6wwq2hGYlXGj57Vy3RWEmO5yqix7UbDdazdlpj+KM3dlrpOBlt/pJxcKzD9uwq8zuLt288knDECg=="/>
         </item>
-        <item>
-            <title>1.6.0</title>
-            <pubDate>Sun, 29 Nov 2026 12:38:31 -0600</pubDate>
-            <link>https://github.com/wbsmolen/aerospork</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
-            <sparkle:version>1.6.0</sparkle:version>
-            <sparkle:shortVersionString>1.6.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<p>AeroSpork no longer quits on first launch: it waits in the menu bar for Accessibility access and starts by itself, and Settings can now change the modifier, the workspaces and more of what you used to edit in the config file.</p>
-<h3>Upgrade notes</h3>
-<ul>
-<li>If a script connects to the socket at <code>/tmp/&lt;bundle-id&gt;-&lt;user&gt;.sock</code> directly, it keeps working, but move it to <code>$(getconf DARWIN_USER_TEMP_DIR)&lt;bundle-id&gt;.sock</code>. The <code>aerospork</code> command finds either one.</li>
-<li>If a script reads <code>%{window-title}</code> or another <code>--format</code> value in text output, a control character in it now prints as <code>�</code>.</li>
-</ul>
-<h3>Added</h3>
-<h4>Getting started</h4>
-<ul>
-<li>On first launch AeroSpork waits in the menu bar until you grant Accessibility access, then starts by itself. You no longer have to open it again.</li>
-<li>When you have an AeroSpace config and no AeroSpork config, Settings offers to import it, renaming <code>AEROSPACE_*</code> variables and <code>aerospace</code> commands. The original file is not changed.</li>
-<li>The default config binds the scratchpad (<code>alt-shift-minus</code> puts a window away, <code>alt-backtick</code> shows it), sticky windows (<code>alt-shift-s</code>) and <code>swap</code> (<code>alt-shift-enter</code>). The i3-like example adds a dropdown terminal.</li>
-<li>For a zip install, Settings &gt; General can install the <code>aerospork</code> command-line tool.</li>
-</ul>
-<h4>Settings</h4>
-<ul>
-<li>The Keys pane changes <code>mod</code> and <code>workspaces</code>, with a live preview of the generated bindings and the fix for each error.</li>
-<li>The Keys pane marks shortcuts that another app owns.</li>
-<li>The Window Rules pane has guided controls for fullscreen, sticky, moving to a monitor and the scratchpad.</li>
-<li>The Events pane edits <code>on-mode-changed</code>.</li>
-<li>The Monitors pane warns when a monitor arrangement shows hidden windows on another monitor, and when &quot;Displays have separate Spaces&quot; is on.</li>
-</ul>
-<h4>Config</h4>
-<ul>
-<li>A <code>workspaces</code> entry can name its own key, for example <code>{ name = &#x27;docs&#x27;, key = &#x27;o&#x27; }</code>, so two workspaces that start with the same letter both get bindings.</li>
-<li>New <code>open-empty-workspaces-on-focused-monitor</code>: an empty workspace opens on the focused monitor, as in i3. It is off by default.</li>
-</ul>
-<h4>Scripting</h4>
-<ul>
-<li><code>%{monitor-uuid}</code> prints a display&#x27;s UUID, the key that pins a workspace to one DisplayLink panel.</li>
-<li><code>list-windows</code> can print a window&#x27;s frame with <code>%{window-x}</code>, <code>%{window-y}</code>, <code>%{window-width}</code> and <code>%{window-height}</code>.</li>
-<li><code>list-windows --scratchpad</code> and <code>%{window-is-scratchpad}</code> show the scratchpad windows.</li>
-<li><code>subscribe</code> sends <code>window-layout-changed</code> when a window is tiled, floated or made sticky, or its container changes layout.</li>
-<li><code>aerospork debug-log on|off</code> switches verbose tracing without a restart.</li>
-</ul>
-<h3>Changed</h3>
-<ul>
-<li><code>split</code> on a workspace with one window works when flatten normalization is on. Next to other windows its error says what to do instead.</li>
-<li>An empty declared workspace keeps its monitor when AeroSpork restarts.</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li>A window that closes during a very slow command no longer leaves an empty tile.</li>
-<li>Window-rule config errors link to the issue list instead of an unrelated issue.</li>
-</ul>
-<h3>Security</h3>
-<ul>
-<li>The CLI socket is in your account&#x27;s temporary directory, so another account on the Mac can no longer switch the CLI off. The old <code>/tmp</code> path still works for scripts, and at most 64 CLI connections are served at once.</li>
-<li>In text output, control characters in a window title or another <code>--format</code> value print as <code>�</code>, so a title cannot send escape sequences to your terminal or add lines to a script&#x27;s input.</li>
-<li>A config that AeroSpork creates is readable only by you.</li>
-<li>The log no longer records the arguments or error text of a failed command in readable form.</li>
-<li>Window-rule regexes read only the first 1024 characters of a title or app name, so a long title cannot stall window management.</li>
-<li>Release builds use only the dependency versions pinned in the repository, and the Homebrew cask is hashed from the archive the build made.</li>
-<li>The app no longer ships the update framework&#x27;s Downloader and Installer services, which only sandboxed apps use. Updates install as before.</li>
-</ul>
-<p><a href="https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md">Changes in earlier versions</a></p>
-]]></description>
-            <enclosure url="https://github.com/wbsmolen/aerospork/releases/download/v1.6.0/AeroSpork-1.6.0.zip" length="7623717" type="application/octet-stream" sparkle:edSignature="8s6QW+rzjnuy8Bc/E7V5en3jw0BN/fGuKliavLoPi3w/U8cKdAHKZKJk7SuWwz/LtJ8CycL9FT3crw9kE3NPBg=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: d1IgFFatNxYoPOdrpCy41NW+W9Csyk5Vp4TraII2w3YXTOvbiJ3MC/+bG9TRv04GWCqN1dyHdOnGIAseIFfuCg==
-length: 9656
+edSignature: VgFiXFhLAIvj4xCz85FpgpZznDgiP2uyaQFylKz3vgm2MOHQMSh81Mk1jNYOE+A93Pb7fQd7YPrXSBd7FsatDQ==
+length: 5892
 -->
