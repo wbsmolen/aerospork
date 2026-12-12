@@ -15,6 +15,15 @@ How to write this file. script/publish-release.sh reads the section of the versi
 - Do not reword a published section. The GitHub release and the appcast keep their own copies. Fix only a factual error.
 -->
 
+## 1.6.2 (2026-12-12)
+
+With `new-window-placement = 'nest'`, a new VS Code, Slack or Discord window now nests beside the focused window like any other window.
+
+### Fixed
+
+- With `new-window-placement = 'nest'`, a window that appears as a popup for a moment before it becomes a window, as in VS Code, Slack and Discord, now nests beside the window that was focused when it appeared. Before, it joined the row.
+- A `new-window-placement` value that this version does not know, such as one a newer version wrote, now gives a warning and opens new windows beside the focused one. Before, AeroSpork refused the whole config and ran the default config, without your keys and workspaces.
+
 ## 1.6.1 (2026-11-29)
 
 Settings panes that are locked while Raw TOML has edits you have not applied now scroll, and a banner no longer makes the Settings window taller than the screen.

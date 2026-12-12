@@ -892,8 +892,14 @@ Some windows never nest:
 * A window that `layout tiling` or a move command puts in the tiles.
 
 When a <<on-window-detected-callback,window rule>> moves a new window to another workspace, the
-window nests there, beside the focused window of that workspace. The Layout section of the General
-pane in Settings has the same choice.
+window nests there, beside the focused window of that workspace. Some apps, such as VS Code, Slack
+and Discord, show a new window as a popup for a moment before it becomes a window. Such a window
+nests when it becomes one, beside the window that was focused when it appeared. The Layout section
+of the General pane in Settings has the same choice.
+
+A version of AeroSpork that does not know the value of `new-window-placement`, for example after you
+go back to an older version, warns about it and opens new windows beside the focused window. The rest
+of the config still applies.
 
 [#floating-windows]
 ==== Floating windows

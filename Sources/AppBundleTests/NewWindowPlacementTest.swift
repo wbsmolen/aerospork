@@ -175,6 +175,80 @@ final class NewWindowPlacementTest: XCTestCase {
         assertEquals(root.layoutDescription, .h_accordion([.window(1), .window(2), .window(3)]))
     }
 
+    /// A window that first looked like a popup (Electron apps: VS Code, Slack, Discord) and turned out to be one
+    /// nests when the re-check promotes it, beside the tile focused when it appeared, though focus moved since.
+    func testAPromotedPopupNestsBesideTheTileFocusedWhenItAppeared() async throws {
+        let windows = row([1, 2])
+        focused(windows[1])
+        let popup = LayoutTestWindow.new(id: 3, parent: macosPopupWindowsContainer)
+        popup.placesWhenPromoted = true
+        popup.tileAtRegistration = 2
+        focused(windows[0]) // the user moved on before the re-check noticed
+
+        try await popup.relayoutWindow(on: workspace, forceTile: true)
+        popup.placeWhenPromoted()
+
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .v_tiles([.window(2), .window(3)])]))
+        popup.placeWhenPromoted() // once: a second call is no second nest
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .v_tiles([.window(2), .window(3)])]))
+    }
+
+    /// The tile it appeared beside is gone: it nests beside the workspace's focused window, as at registration.
+    func testAPromotedPopupWhoseTileClosedNestsBesideTheFocusedWindow() async throws {
+        let windows = row([1, 2])
+        focused(windows[0])
+        let popup = LayoutTestWindow.new(id: 3, parent: macosPopupWindowsContainer)
+        popup.placesWhenPromoted = true
+        popup.tileAtRegistration = 99
+
+        try await popup.relayoutWindow(on: workspace, forceTile: true)
+        popup.placeWhenPromoted()
+
+        assertEquals(root.layoutDescription, .h_tiles([.v_tiles([.window(1), .window(3)]), .window(2)]))
+    }
+
+    /// One registered at startup, from workspace memory or as a tab was never going to nest, and does not now.
+    func testAPromotedPopupThatWouldNotHaveNestedDoesNot() async throws {
+        let windows = row([1, 2])
+        focused(windows[1])
+        let popup = LayoutTestWindow.new(id: 3, parent: macosPopupWindowsContainer)
+        popup.tileAtRegistration = 2 // placesWhenPromoted stays false
+
+        try await popup.relayoutWindow(on: workspace, forceTile: true)
+        popup.placeWhenPromoted()
+
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2), .window(3)]))
+    }
+
+    /// `sibling` users see no change from the promotion path.
+    func testAPromotedPopupUnderSiblingStaysASibling() async throws {
+        config.newWindowPlacement = .sibling
+        let windows = row([1, 2])
+        focused(windows[1])
+        let popup = LayoutTestWindow.new(id: 3, parent: macosPopupWindowsContainer)
+        popup.placesWhenPromoted = true
+        popup.tileAtRegistration = 2
+
+        try await popup.relayoutWindow(on: workspace, forceTile: true)
+        popup.placeWhenPromoted()
+
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2), .window(3)]))
+    }
+
+    /// The re-check places a promoted window after its rules, in the same shield; registration records the
+    /// promise only for a popup that is neither remembered, a tab, nor open at startup.
+    func testPromotionPlacesTheWindowAfterItsRules() throws {
+        let check = try sourceBody("private func validateStillPopups()", in: "Sources/AppBundle/normalizeLayoutReason.swift")
+        let shield = try XCTUnwrap(check.range(of: "shieldedFromCancellation {"))
+        let rules = try XCTUnwrap(check.range(of: "tryOnWindowDetected(popup)"))
+        let placement = try XCTUnwrap(check.range(of: "popup.placeWhenPromoted()"))
+        XCTAssertLessThan(shield.lowerBound, rules.lowerBound)
+        XCTAssertLessThan(rules.lowerBound, placement.lowerBound)
+
+        let registration = try sourceBody("static func getOrRegister(windowId: UInt32", in: "Sources/AppBundle/tree/MacWindow.swift")
+        XCTAssertTrue(registration.contains("if window.isPopup, !isRemembered, !isNewTab, !isStartup {"))
+    }
+
     /// Registration places the window after its rules, and only when it is neither remembered nor a tab.
     func testRegistrationPlacesTheWindowAfterItsRules() throws {
         let body = try sourceBody("static func getOrRegister(windowId: UInt32", in: "Sources/AppBundle/tree/MacWindow.swift")

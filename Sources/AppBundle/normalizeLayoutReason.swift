@@ -32,6 +32,7 @@ private func validateStillPopups() async throws {
                 let home = popup.workspaceNameAtRegistration.flatMap { Workspace.existing(byName: $0) }
                 try await popup.relayoutWindow(on: home ?? focus.workspace)
                 try await tryOnWindowDetected(popup)
+                popup.placeWhenPromoted() // after the rules, as at registration
             }
         }
     }

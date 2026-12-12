@@ -26,6 +26,33 @@ final class ConfigSafetyDeprecationTest: XCTestCase {
         assertEquals(warnings.count, 1)
     }
 
+    /// A value a newer release added, read by this one after the user went back: one warning, new windows open
+    /// beside the focused one, and every other key still applies. It used to refuse the whole file.
+    func testAnUnknownNewWindowPlacementOnlyWarns() {
+        let (config, warnings, errors) = parseWithWarnings(
+            """
+            new-window-placement = 'longer-side'
+            accordion-padding = 42
+
+            [mode.main.binding]
+            alt-h = 'focus left'
+            """,
+        )
+        assertEquals(errors, [])
+        assertEquals(config?.newWindowPlacement, .sibling)
+        assertEquals(config?.accordionPadding, 42)
+        assertEquals(config?.modes["main"]?.bindings.count, 1)
+        assertEquals(warnings.count, 1)
+        XCTAssertTrue(warnings.first?.description.contains("'longer-side'") == true, warnings.first?.description ?? "")
+    }
+
+    /// The known values still parse, and the wrong type still refuses: only an unknown word is forgiven.
+    func testNewWindowPlacementStillParsesAndRefusesTheWrongType() {
+        assertEquals(parseWithWarnings("new-window-placement = 'nest'").0?.newWindowPlacement, .nest)
+        assertEquals(parseWithWarnings("new-window-placement = 'sibling'").1, [])
+        XCTAssertFalse(parseWithWarnings("new-window-placement = 1").2.isEmpty)
+    }
+
     /// Every key in the deprecated set, so adding one to `configParser` without adding it to
     /// `deprecatedKeys` -- which would silently make it fatal again -- fails here.
     func testEveryDeprecatedKeyOnlyWarns() {

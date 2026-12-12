@@ -14,6 +14,13 @@ class Window: TreeNode, Hashable {
     /// gives the window at least this, so a tile narrower than the app allows is planned around rather
     /// than overflowed. See `noteRefusedSize`.
     var observedMinSize: CGSize?
+    /// A window that looked like a popup when it appeared, and that `new-window-placement` would have placed then:
+    /// not from workspace memory, not a new tab, not open at startup. Decided at registration, because `isStartup`
+    /// and the tab check mean nothing by the time `validateStillPopups` promotes it. See `placeWhenPromoted`.
+    var placesWhenPromoted = false
+    /// The tile that was focused when this window appeared. By the time it is promoted, focus may be on another
+    /// window, and the window belongs beside the one it was opened from.
+    var tileAtRegistration: UInt32?
 
     @MainActor
     init(id: UInt32, _ app: any AbstractApp, lastFloatingSize: CGSize?, parent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat, index: Int) {
