@@ -119,6 +119,23 @@ final class SiteInvariantsTest: XCTestCase {
         )
     }
 
+    /// `docs/assets/icon.png` is a relative link into `resources/`. Copied as a link, it dangles once
+    /// deploy-site.sh moves the built docs one folder deeper, and the deploy dies after the release
+    /// is already out, so the appcast and the tap never hear of it. That happened to 1.6.2.
+    func testTheDocsBuildCopiesLinkedAssetsAsFiles() throws {
+        let links = try FileManager.default
+            .contentsOfDirectory(at: projectRoot.appending(path: "docs/assets"), includingPropertiesForKeys: [.isSymbolicLinkKey])
+            .filter { try $0.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true }
+        let script = try String(contentsOf: projectRoot.appending(path: "build-docs.sh"), encoding: .utf8)
+        if !links.isEmpty {
+            XCTAssertTrue(
+                script.contains("cp -RL ./docs/assets"),
+                "docs/assets holds links (\(links.map(\.lastPathComponent))), so build-docs.sh must copy it with "
+                    + "cp -RL: a copied link points nowhere on the deployed site.",
+            )
+        }
+    }
+
     /// The appcast shares this directory with the pages, so a site deploy republishes it. Losing it
     /// strands every installed copy on the version it already has, silently.
     func testAppcastIsStillPresentAndSigned() throws {
