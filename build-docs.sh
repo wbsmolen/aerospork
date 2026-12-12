@@ -9,7 +9,7 @@ rm -rf .man && mkdir .man
 
 cp-docs() {
     cp -R ./docs/*.adoc "$1"
-    cp -R ./docs/assets "$1"
+    cp -RL ./docs/assets "$1"  # -L: assets/icon.png is a link into resources/, and the site must carry the file
     cp -R ./docs/util "$1"
     cp -R ./docs/config-examples "$1"
 }
