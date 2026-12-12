@@ -880,7 +880,32 @@ h_tiles
 With `enable-normalization-opposite-orientation-for-nested-containers = false`, the new container
 splits the focused window along its longer side.
 
-Some windows never nest:
+To split across the focused window's longer side with the normalizations on, set:
+
+[source,toml]
+----
+new-window-placement = 'longer-side'
+----
+
+With `'longer-side'`, the new window also takes half of the focused window's tile, and the other
+windows keep their size. A wide tile gets two columns, and a tall tile gets two rows. On a monitor
+narrower than 2:1, such as 16:9, 16:10 or a portrait monitor, this gives the same layout as `'nest'`
+until you resize a window. On an ultrawide monitor, a new window gets a column where `'nest'` gives
+it a thin strip. On a 5120x1440 monitor, four windows open like this:
+
+----
+h_tiles
+├── window 1          2560 wide
+├── window 2          1280 wide
+└── v_tiles           1280 wide
+    ├── window 3
+    └── window 4
+----
+
+When a window that `'longer-side'` put beside the focused window closes, the focused window gets its
+space back. The other windows keep their size.
+
+Some windows never nest, whichever value you choose:
 
 * The first two windows of a container. They sit side by side, because the focused window already
   fills its container.

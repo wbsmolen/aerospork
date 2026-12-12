@@ -21,6 +21,8 @@ class Window: TreeNode, Hashable {
     /// The tile that was focused when this window appeared. By the time it is promoted, focus may be on another
     /// window, and the window belongs beside the one it was opened from.
     var tileAtRegistration: UInt32?
+    /// The tile `'longer-side'` took this window's share from, when it joined that tile's row. See `returnShareToDonor`.
+    weak var shareDonor: Window?
 
     @MainActor
     init(id: UInt32, _ app: any AbstractApp, lastFloatingSize: CGSize?, parent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat, index: Int) {

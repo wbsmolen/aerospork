@@ -31,7 +31,7 @@ final class ConfigSafetyDeprecationTest: XCTestCase {
     func testAnUnknownNewWindowPlacementOnlyWarns() {
         let (config, warnings, errors) = parseWithWarnings(
             """
-            new-window-placement = 'longer-side'
+            new-window-placement = 'a-future-value'
             accordion-padding = 42
 
             [mode.main.binding]
@@ -43,12 +43,13 @@ final class ConfigSafetyDeprecationTest: XCTestCase {
         assertEquals(config?.accordionPadding, 42)
         assertEquals(config?.modes["main"]?.bindings.count, 1)
         assertEquals(warnings.count, 1)
-        XCTAssertTrue(warnings.first?.description.contains("'longer-side'") == true, warnings.first?.description ?? "")
+        XCTAssertTrue(warnings.first?.description.contains("'a-future-value'") == true, warnings.first?.description ?? "")
     }
 
     /// The known values still parse, and the wrong type still refuses: only an unknown word is forgiven.
     func testNewWindowPlacementStillParsesAndRefusesTheWrongType() {
         assertEquals(parseWithWarnings("new-window-placement = 'nest'").0?.newWindowPlacement, .nest)
+        assertEquals(parseWithWarnings("new-window-placement = 'longer-side'").0?.newWindowPlacement, .longerSide)
         assertEquals(parseWithWarnings("new-window-placement = 'sibling'").1, [])
         XCTAssertFalse(parseWithWarnings("new-window-placement = 1").2.isEmpty)
     }
