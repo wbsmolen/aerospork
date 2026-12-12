@@ -141,5 +141,7 @@ Use it for a shortcut that is known to be good enough. Use a plain comment for e
 ## Report a bug
 
 Use the [bug report template](https://github.com/wbsmolen/aerospork/issues/new?template=bug_report.md).
-The guide, "Troubleshooting and bug reports", says which logs to attach and how to capture them. For
-a security problem, follow `SECURITY.md` instead.
+Share only the excerpts needed to reproduce the problem. Review logs, screenshots and Accessibility
+dumps for secrets and personal data. In test fixtures, replace home directories with `/Users/example`
+and use sample document names and titles. See the [troubleshooting guide](https://aerospork.app/docs/guide.html#troubleshooting)
+for capture steps. Report security problems [privately](SECURITY.md).

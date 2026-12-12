@@ -413,8 +413,8 @@ final class ConfigurationViewModel: ObservableObject {
         guard autoSaveTask != nil else { return }
         cancelPendingAutoSave()
         await saveConfiguration()
-        if let errorMessage {
-            AppLog.config.notice("An edit could not be saved when Settings closed or opened Raw TOML: \(errorMessage, privacy: .public)")
+        if errorMessage != nil {
+            AppLog.config.notice("An edit could not be saved when Settings closed or opened Raw TOML. Check the file in Settings.")
         }
     }
 

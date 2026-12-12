@@ -26,10 +26,21 @@ final class LogContractTest: XCTestCase {
         var stdout = ""
         XCTAssertTrue(reloadConfig(args: args, forceConfigUrl: url, stdout: &stdout), stdout)
 
+        let marker = "private-\(UUID().uuidString)"
+        args.noGui = true
+        try "new-window-placement = '\(marker)'".write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertTrue(reloadConfig(args: args, forceConfigUrl: url, stdout: &stdout))
+        try "\(marker) = true".write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertFalse(reloadConfig(args: args, forceConfigUrl: url, stdout: &stdout))
+        XCTAssertTrue(stdout.contains(marker), "the CLI still needs the full diagnostic")
+
         let store = try OSLogStore(scope: .currentProcessIdentifier)
         let records = try store.getEntries(at: store.position(date: start), matching: NSPredicate(format: "subsystem == %@", aeroSporkAppId))
             .compactMap { $0 as? OSLogEntryLog }
             .map { (category: $0.category, message: $0.composedMessage) }
+        XCTAssertTrue(records.contains { $0.message.hasPrefix("Config warnings: 1") })
+        XCTAssertTrue(records.contains { $0.message.hasPrefix("Config not loaded") })
+        XCTAssertFalse(records.contains { $0.message.contains(marker) }, "a config value reached the unified log")
         for category in ["config", "server", "session"] {
             XCTAssertTrue(
                 records.contains { $0.category == category && $0.message == probe },
@@ -59,6 +70,11 @@ final class LogContractTest: XCTestCase {
             XCTAssertTrue(guide.contains(step), "the guide no longer says `\(step)`")
             XCTAssertTrue(template.contains(step), "the bug template does not say `\(step)`, which the guide does")
         }
+        for text in [guide, template] {
+            XCTAssertTrue(text.contains("Remove secrets"))
+            XCTAssertTrue(text.contains("aerospork list-monitors --format '%{monitor-id} %{monitor-width}x%{monitor-height}'"))
+        }
+        XCTAssertFalse(template.contains("%{monitor-fingerprint}"), "the public template should not request display identifiers")
         XCTAssertFalse(template.contains("launchctl"), "the bug template restarts AeroSpork to trace; `debug-log` needs no restart")
     }
 }

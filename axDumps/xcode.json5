@@ -12,7 +12,7 @@
     "Aero.AxIgnored" : "AXFrame, AXSize, AXFocused, AXHelp, AXPosition, AXRoleDescription, AXEdited"
   },
   "AXDefaultButton" : null,
-  "AXDocument" : "file:///Users/bobko/a/AeroSpace/Sources/AppBundleTests/AxWindowKindTest.swift",
+  "AXDocument" : "file:///Users/example/a/AeroSpace/Sources/AppBundleTests/AxWindowKindTest.swift",
   "AXFocused" : 0,
   "AXFrame" : "<AXValue 0x6000002a52c0> {value = x:0.000000 y:44.000000 w:1800.000000 h:1124.000000 type = kAXValueCGRectType}",
   "AXFullScreen" : 0,

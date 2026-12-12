@@ -11,6 +11,13 @@ final class DebugWindowsTreeTest: XCTestCase {
         for child in macosMinimizedWindowsContainer.children { child.unbindFromParent() }
     }
 
+    func testRuleDiagnosticsOmitCommandArguments() throws {
+        let rule = WindowDetectedCallback(rawRun: [parseCommand("move-node-to-workspace private-project").cmdOrDie])
+        let report = try XCTUnwrap(JSONEncoder.aeroSporkDefault.encodeToString(rule.debugJson))
+        XCTAssertTrue(report.contains("move-node-to-workspace"))
+        XCTAssertFalse(report.contains("private-project"))
+    }
+
     func testParse() {
         assertNil(parseCommand("debug-windows --tree").errorOrNil)
         assertEquals(parseCommand("debug-windows --tree --window-id 1").errorOrNil, "ERROR: Conflicting options: --tree, --window-id")
