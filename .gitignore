@@ -60,3 +60,6 @@ xcshareddata/
 /.aerospork*.toml*
 /tree.json
 /window.txt
+/axDumps/
+/debug-windows*.json
+/debug-windows*.txt

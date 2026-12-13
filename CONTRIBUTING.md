@@ -143,6 +143,6 @@ Use it for a shortcut that is known to be good enough. Use a plain comment for e
 
 Use the [bug report template](https://github.com/wbsmolen/aerospork/issues/new?template=bug_report.md).
 Share only the excerpts needed to reproduce the problem. Review logs, screenshots and Accessibility
-dumps for secrets and personal data. In test fixtures, replace home directories with `/Users/example`
-and use sample document names and titles. See the [troubleshooting guide](https://aerospork.app/docs/guide.html#troubleshooting)
+dumps for secrets and personal data. Keep raw captures out of Git. For a regression test,
+[record only the classification inputs](dev-docs/testing.md#add-a-window-classification-case). See the [troubleshooting guide](https://aerospork.app/docs/guide.html#troubleshooting)
 for capture steps. Report security problems [privately](SECURITY.md).

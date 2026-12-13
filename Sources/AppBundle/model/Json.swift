@@ -45,20 +45,6 @@ enum Json: Encodable, Equatable {
         }
     }
 
-    var rawValue: Any? {
-        switch self {
-            case .null: nil
-
-            case .array(let x): x
-            case .dict(let x): x
-
-            case .bool(let x): x
-            case .int(let x): x
-            case .string(let x): x
-            case .uint32(let x): x
-        }
-    }
-
     /// How a scalar prints outside JSON. nil for what has no one-line form.
     var scalarDescription: String? {
         switch self {
@@ -67,14 +53,6 @@ enum Json: Encodable, Equatable {
             case .int(let x): x.description
             case .string(let x): x
             case .uint32(let x): x.description
-        }
-    }
-
-    var asDictOrDie: [String: Json] {
-        if case .dict(let dict) = self {
-            dict
-        } else {
-            dieT("\(self) is not a dict")
         }
     }
 }

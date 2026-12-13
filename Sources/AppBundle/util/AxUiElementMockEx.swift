@@ -1,6 +1,6 @@
 import AppKit
 
-// Covered by tests in ./axDumps in the repor root
+// Regression cases live in AxWindowKindTest.
 extension AxUiElementMock {
     // 'isDialogHeuristic' function name is referenced in the guide
     func isDialogHeuristic(appBundleId id: String?) -> Bool {
@@ -14,7 +14,7 @@ extension AxUiElementMock {
 
         // Don't tile:
         // - Chrome cmd+f window ("AXUnknown" value)
-        // - login screen (Yes fuck, it's also a window from Apple's API perspective) ("AXUnknown" value)
+        // - login screen ("AXUnknown" value)
         // - XCode "Build succeeded" popup
         // - IntelliJ tooltips, context menus, drop downs
         // - macOS native file picker (IntelliJ -> "Open...") (kAXDialogSubrole value)
@@ -25,14 +25,11 @@ extension AxUiElementMock {
         {
             return true
         }
-        // Firefox: Picture in Picture window doesn't have minimize button.
+        // Firefox picture in picture lacks an enabled minimize button.
         //
-        // KNOWN FALSE POSITIVE. Repro: put one Firefox window into non-native fullscreen (F11);
-        // every OTHER Firefox window then reports a disabled minimize button and is misclassified
-        // as floating. The heuristic cannot tell "this window is a PiP panel" from "some sibling
-        // window is fullscreen" through AX alone. Resolving it needs a signal that distinguishes
-        // them -- PiP has no `AXCloseButton` either, which is the most likely candidate, but it
-        // has not been captured in `axDumps/` yet, so it cannot be tested headlessly today.
+        // A sibling in non-native fullscreen also disables the minimize button on regular
+        // windows. Both cases have an enabled close button. AxWindowKindTest records the
+        // false positive until we have a reliable way to distinguish them.
         if id?.isFirefoxId() == true && get(Ax.minimizeButtonAttr)?.get(Ax.enabledAttr) != true {
             return true
         }

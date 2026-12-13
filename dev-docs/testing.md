@@ -34,7 +34,7 @@ stale. Run the suite to see it.
 | The config writer: no-op saves, safety, backups, fuzz | `ConfigTest`, `ConfigurationWriterSafetyTest`, `ConfigSafety*Test`, `ConfigSafetyWriterFuzzTest` |
 | Settings logic, pane metadata, render smoke of all seven panes | `UISettingsTest`, `UIKeysBindingsTest`, `UIRenderSmokeTest`, `SettingsApplyTest` |
 | Shared Settings chrome | `UIChromeConsistencyTest` |
-| Window-kind heuristics on captured AX trees | `AxWindowKindTest` with `axDumps/` |
+| Window, dialog and popup classification | `AxWindowKindTest` |
 | AX writes and the frame no-op guard | `AxWriteTest` |
 | Monitor fingerprints, including DisplayLink UUID matching | `MonitorFingerprintTest`, `MonitorIdentityTest` |
 | Focus taken from macOS (#39) | `InvoluntaryFocusTest`, `FocusCacheTest` |
@@ -61,9 +61,8 @@ These seams let the suite run with no live window server:
 - **Monitors.** `testMonitors` (`model/Monitor.swift`) is a settable array. A test sets it to a two-
   or three-monitor arrangement, and `monitors`, `mainMonitor` and `sortedMonitors` read it.
   `fingerprint` is part of the `Monitor` protocol, so fingerprint resolution works on fake monitors.
-- **Accessibility reads.** `AxUiElementMock` (`util/AxUiElementMock.swift`) has a real `AXUIElement`
-  conformance and a dictionary conformance. `AxWindowKindTest` replays the captured AX trees in
-  `axDumps/` through the window-kind heuristics. `AxWriteTest` uses `FakeAxElement` for writes.
+- **Accessibility.** `AxWindowKindTest` and `AxWriteTest` use `FakeAxElement` to exercise the same
+  attribute getters as macOS. Tests can omit attributes, disable controls and simulate failed writes.
 - **AX errors.** `axErrorMeansDestroyed` is a pure function, so the meaning of each `AXError` is
   testable with no live element.
 - **An app that does not answer.** `TestApp.shared.focusedWindowReadTimesOut` makes the focused-window
@@ -89,19 +88,20 @@ These seams let the suite run with no live window server:
 5. Cite symbols in comments and messages, not line numbers. A line number goes stale with the next
    edit.
 
-## Refresh an AX fixture
+## Add a window classification case
 
-Each file in `axDumps/` is the output of `aerospork debug-windows` for one window, plus the answer
-that the heuristics must give.
+Keep raw Accessibility captures local. They can include document names, URLs, window titles and
+details about other windows.
 
-1. Run a debug copy (`dev-docs/development.md`, "Run a debug copy").
-2. Find the window ID with `./run-cli.sh list-windows --all`.
-3. Run `./run-cli.sh debug-windows --window-id <id> > axDumps/<app>_<what>.json5`.
-4. Add a first line comment that says how to make the window appear.
-5. Check `Aero.AxUiElementWindowType` and `Aero.AxUiElementWindowType_isDialogHeuristic`. The command
-   writes what the current code decides. If the code is wrong, change these two values to the correct
-   answer. The test then fails until the code is fixed.
-6. Run the Swift tests.
+1. Find the window with `./run-cli.sh list-windows --all`. Inspect it locally with
+   `./run-cli.sh debug-windows --window-id <id>`.
+2. Add a `check` call in [AxWindowKindTest](../Sources/AppBundleTests/AxWindowKindTest.swift).
+   Record the bundle ID, subrole, buttons and focus signals that matter. For a button, `nil` means
+   absent and `false` means disabled. Replace any personal title with the sample title. Preserve
+   the distinction between a missing title, an empty string and the literal `Window`.
+3. Specify the expected window type and the independent dialog result. Check both against the
+   intended behavior before trusting the values printed by `debug-windows`.
+4. Run `xcrun swift test --filter AxWindowKindTest`.
 
 ## What the suite cannot see
 
