@@ -27,13 +27,10 @@ import Foundation
 /// The id comes from a monotonic counter in the WindowServer. It is exactly stable while that
 /// process lives -- which spans any restart of *this* one -- and meaningless afterwards.
 ///
-/// A composite key (bundle id + title + index + frame) looks like it would also survive an app
-/// relaunch, and cannot. `AXIdentifier` names a window *class*, not an instance: every Terminal
-/// window reports `TerminalWindowRestoration`, every Finder window `FinderWindow`, as the `axDumps/`
-/// fixtures show. Titles follow tabs, the index into `kAXWindowsAttribute` is z-order, and the quit
-/// cleanup overwrites the frame. Several identical terminal windows are indistinguishable, so a
-/// composite key would shuffle them into an arbitrary permutation -- silently, and untestably, since
-/// the fixtures really are identical. An exact id match cannot be wrong; it can only be absent.
+/// A title, frame and index cannot reliably distinguish two windows after an app relaunch.
+/// `AXIdentifier` names a class of windows. Terminal reports `TerminalWindowRestoration` and
+/// Finder reports `FinderWindow`. Titles follow tabs, the index follows z-order, and quit cleanup
+/// overwrites the frame. Guessing could silently exchange two windows' workspaces.
 ///
 /// Where the id is gone, `on-window-detected` with `if.during-aerospork-startup` is the right tool,
 /// because there the user states intent instead of us guessing.

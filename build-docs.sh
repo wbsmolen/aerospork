@@ -1,47 +1,30 @@
 #!/bin/bash
+set -e
 cd "$(dirname "$0")"
 source ./script/setup.sh
 
 ./script/install-dep.sh --bundler
 
-rm -rf .site && mkdir .site
-rm -rf .man && mkdir .man
+rm -rf .site .man
+mkdir .site .man
 
-cp-docs() {
-    cp -R ./docs/*.adoc "$1"
-    cp -RL ./docs/assets "$1"  # -L: assets/icon.png is a link into resources/, and the site must carry the file
-    cp -R ./docs/util "$1"
-    cp -R ./docs/config-examples "$1"
-}
-
-build-site() {
-    cp-docs ./.site
-    cp ./docs/index.html ./.site
-
+# Edit the site synopsis in a copy. Man pages need the original CLI prefix.
+cp -R ./docs/*.adoc ./docs/util ./docs/config-examples ./docs/index.html .site/
+# Materialize linked assets so the deployed site is self-contained.
+cp -RL ./docs/assets .site/
+(
     cd .site
-        # Delete "aerospork " prefifx in synopsis
-        sed -E -i '' '/tag::synopsis/, /end::synopsis/ s/^(aerospork | {10})//' aerospork*
-        # webfonts! drops the Google Fonts <link>: aerospork.app serves these pages under a CSP
-        # with no third-party origins, and the site promises no third-party requests at all.
-        # Asciidoctor's stylesheet falls back to system font stacks.
-        bundler exec asciidoctor -a webfonts! ./guide.adoc ./commands.adoc ./goodies.adoc
-        rm -rf ./*.adoc
-    cd - > /dev/null
+    sed -E -i '' '/tag::synopsis/, /end::synopsis/ s/^(aerospork | {10})//' aerospork*.adoc
+    # Use system fonts. The site makes no third-party requests.
+    bundler exec asciidoctor -a webfonts! ./guide.adoc ./commands.adoc ./goodies.adoc
+    rm -rf ./*.adoc ./util
+)
 
-    git rev-parse HEAD > .site/version.html
-    # Not appcast.xml: a release modifies it just before deploy-site.sh builds these docs.
-    if ! test -z "$(git status --porcelain -- . ':!updates-site/appcast.xml')"; then
-        echo "git working directory is dirty" >> .site/version.html
-    fi
-}
+git rev-parse HEAD > .site/version.html
+# A release signs the appcast just before building these docs.
+if test -n "$(git status --porcelain -- . ':!updates-site/appcast.xml')"; then
+    echo "git working directory is dirty" >> .site/version.html
+fi
 
-build-man() {
-    cp-docs .man
-    cd .man
-        bundler exec asciidoctor -b manpage aerospork*.adoc
-        rm -rf -- *.adoc
-    cd - > /dev/null
-}
-
-build-site
-build-man
+# Keep the build date in the manual header regardless of checkout timestamps.
+bundler exec asciidoctor -b manpage -a docdate="$(date +%F)" -D .man ./docs/aerospork*.adoc

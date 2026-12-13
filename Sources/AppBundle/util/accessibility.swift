@@ -217,24 +217,8 @@ enum Ax {
     )
 }
 
-let kAXAeroSynthetic = "Aero.synthetic"
-
 private func castToAxUiElementMock(_ a: AnyObject) -> AxUiElementMock? {
-    if isUnitTest {
-        if let str = a as? String, let commaIndex = str.firstIndex(of: ",") {
-            let windowId = UInt32.init(String(str.prefix(upTo: commaIndex)).removePrefix("AXUIElement(AxWindowId="))
-            if let windowId {
-                return castToAxUiElementMock([
-                    "Aero.axWindowId": Json.uint32(windowId),
-                    kAXAeroSynthetic: Json.bool(true),
-                ] as AnyObject)
-            }
-        }
-        if let dict = a as? [String: Json] { // Convert from _SwiftDeferredNSDictionary<String, Json>
-            return dict as? AxUiElementMock ?? dieT("Cannot cast \(type(of: a)) to AxUiElementMock")
-        }
-        return nil
-    }
+    if isUnitTest { return a as? AxUiElementMock }
     if CFGetTypeID(a) == AXUIElementGetTypeID() {
         return (a as! AXUIElement)
     }
