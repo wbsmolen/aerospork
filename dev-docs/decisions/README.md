@@ -14,7 +14,7 @@ Read the record before you change the behavior it describes. If the reason no lo
 
 Numbers 0006 to 0008 are reserved for records that have no citation yet: icon-only controls and hit targets, spellings that a pane cannot express, and badges for app vocabulary only.
 
-The earlier redesign proposals, reviews and syntheses are in [`../archive/`](../archive/). Do not act on them.
+These records supersede the [earlier Settings proposals and reviews](https://github.com/wbsmolen/aerospork/tree/9fd2cf792a63f50a96deff7ce01da7d2e60f2c56/dev-docs/archive/settings-redesign).
 
 ## Write a record
 
