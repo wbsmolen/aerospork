@@ -63,7 +63,7 @@ Some scripts need tools that `install-dep.sh` does not install:
 
 | Tool | Needed by | Install |
 |---|---|---|
-| Ruby 3 and bundler | `build-docs.sh` (asciidoctor for the site and the man pages) | `rbenv install "$(cat .ruby-version)"`, then `bundler install` |
+| Ruby (`.ruby-version`) and bundler | `build-docs.sh` (asciidoctor for the site and the man pages) | `rbenv install "$(cat .ruby-version)"`, then `bundler install` |
 | Rust (`cargo`), bash, fish | `build-shell-completion.sh` | [rustup](https://www.rust-lang.org/tools/install), then `brew install bash fish` |
 | xcbeautify (optional) | `build-release.sh`, for a readable Xcode log | `brew install xcbeautify` |
 | swiftly (optional) | `script/setup.sh`, only when `AEROSPORK_SWIFT=swiftly` | `brew install swiftly` |

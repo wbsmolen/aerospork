@@ -17,6 +17,14 @@ How to write this file. script/publish-release.sh reads the section of the versi
 
 ## Unreleased
 
+## 1.7.3 (2026-12-19)
+
+In-app updates now use the latest Sparkle, with its security fixes.
+
+### Security
+
+- In-app updates use Sparkle 2.11.0, which adds Sparkle's own security fixes for update links and feed handling.
+
 ## 1.7.2 (2026-12-19)
 
 A window behind a fullscreen app, such as a browser behind a fullscreen video, can now be moved to another workspace.
