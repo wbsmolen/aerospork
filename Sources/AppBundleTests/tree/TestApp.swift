@@ -8,11 +8,14 @@ final class TestApp: AbstractApp {
     let execPath: String? = nil
     let bundlePath: String? = nil
     @MainActor
-    static let shared = TestApp()
+    static let shared = TestApp(pid: 0, bundleId: "com.bsmolen.aerospork.test-app")
+    /// A second app, for focus that moves between apps.
+    @MainActor
+    static let other = TestApp(pid: 1, bundleId: "com.bsmolen.aerospork.other-test-app")
 
-    private init() {
-        self.pid = 0
-        self.bundleId = "com.bsmolen.aerospork.test-app"
+    private init(pid: Int32, bundleId: String) {
+        self.pid = pid
+        self.bundleId = bundleId
         self.name = bundleId
     }
 

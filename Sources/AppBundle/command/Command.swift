@@ -50,9 +50,12 @@ extension [Command] {
         var isSucc = true
         for (index, command) in self.enumerated() {
             debugLog("CMDSEQ: Executing command \(index + 1)/\(self.count): \(Swift.type(of: command))")
+            let errorsBefore = io.stderr.count
             let commandResult = try await command.run(env, io)
             isSucc = commandResult && isSucc
-            debugLog("CMDSEQ: Command \(Swift.type(of: command)) returned: \(commandResult)")
+            // With the reason: a binding has no terminal, so the trace is the only place a refusal shows up (#82).
+            debugLog("CMDSEQ: Command \(Swift.type(of: command)) returned: \(commandResult)"
+                + (commandResult ? "" : ": " + io.stderr.dropFirst(errorsBefore).joined(separator: " ")))
             refreshModel()
         }
         debugLog("CMDSEQ: Sequence completed with overall success: \(isSucc)")

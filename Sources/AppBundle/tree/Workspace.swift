@@ -67,6 +67,9 @@ class Workspace: TreeNode, NonLeafTreeNodeObject, Hashable, Comparable {
         super.init(parent: NilTreeNode.instance, adaptiveWeight: 0, index: 0)
     }
 
+    /// One per monitor, unsorted. Cheaper than filtering `all`, which sorts every workspace.
+    @MainActor static var visible: Dictionary<Workspace, CGPoint>.Keys { visibleWorkspaceToScreenPoint.keys }
+
     @MainActor static var all: [Workspace] {
         workspaceNameToWorkspace.values.sorted()
     }
