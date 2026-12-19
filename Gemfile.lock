@@ -17,7 +17,7 @@ DEPENDENCIES
   pygments.rb (= 5.0.0)
 
 RUBY VERSION
-   ruby 3.3.5p100
+   ruby 4.0.10p0
 
 BUNDLED WITH
-   2.6.9
+   4.1.2
