@@ -37,7 +37,8 @@ func getNativeFocusedWindow() async throws -> Window? {
 func syncFocusFromMacOs() async throws {
     let nativeFocused: Window?
     do {
-        nativeFocused = try await getNativeFocusedWindow()
+        let app = try await focusedApp
+        nativeFocused = try await app?.getFocusedWindow() ?? app.flatMap(windowBehindFullscreen)
     } catch is NativeFocusUnknown {
         debugLog("focused-window read went unanswered; keeping the model's focus as it is")
         return
@@ -50,4 +51,20 @@ func syncFocusFromMacOs() async throws {
     }
     updateFocusCache(nativeFocused)
     debugLog("FOCUS: native \(nativeFocused?.windowId ?? 0), model \(focusedWindowId ?? 0)")
+}
+
+/// The front app's window behind another app's native fullscreen window. macOS reports no focused window for the
+/// front app there, so focus stayed on the fullscreen window and a binding acted on it (#82). Only where a fullscreen
+/// window is, so clicking the desktop, which leaves Finder in front with no window, keeps focus where it was.
+@MainActor
+func windowBehindFullscreen(of app: any AbstractApp) -> Window? {
+    guard focus.windowOrNil?.app !== app else { return nil }
+    for workspace in Workspace.visible where workspace.children.contains(where: { $0 is MacosFullscreenWindowsContainer && !$0.children.isEmpty }) {
+        // Tiled or floating: a minimized or hidden window is not behind anything.
+        if let window = workspace.mostRecentWindowRecursive(where: { $0.app === app && ($0.parent is TilingContainer || $0.isFloating) }) {
+            debugLog("FOCUS: \(app.bundleId ?? "?") has no focused window; window \(window.windowId) is behind a fullscreen window")
+            return window
+        }
+    }
+    return nil
 }

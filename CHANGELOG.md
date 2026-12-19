@@ -17,6 +17,18 @@ How to write this file. script/publish-release.sh reads the section of the versi
 
 ## Unreleased
 
+## 1.7.2 (2026-12-19)
+
+A window behind a fullscreen app, such as a browser behind a fullscreen video, can now be moved to another workspace.
+
+### Changed
+
+- Verbose tracing now says why a key binding's command failed.
+
+### Fixed
+
+- A window behind another app's native fullscreen window, such as a browser behind a fullscreen video, now moves when you bring its app to the front and run the move. Before, the move failed without a message. Thanks to @globalshrug for the report and the trace that found the cause (#82).
+
 ## 1.7.1 (2026-12-12)
 
 Workspace switches are more reliable when an app is slow to respond, and diagnostics include fewer details from your config.

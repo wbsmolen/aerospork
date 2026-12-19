@@ -31,7 +31,7 @@ preflight_toolchain() {
 
     # An older SDK than the macOS is the Xcode that does not match the macOS. A newer one is fine:
     # Xcode runs on the macOS before it.
-    sdk_version="$(/usr/bin/xcrun --show-sdk-version 2> /dev/null)" ||
+    sdk_version="$(/usr/bin/xcrun --sdk macosx --show-sdk-version 2> /dev/null)" ||
         preflight_fail "the Xcode at $developer_dir has no usable macOS SDK." "$xcode_hint"
     macos_version="$(/usr/bin/sw_vers -productVersion)"
     if test "${sdk_version%%.*}" -lt "${macos_version%%.*}"; then

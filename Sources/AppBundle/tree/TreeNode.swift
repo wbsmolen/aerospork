@@ -200,12 +200,14 @@ class TreeNode: Equatable, AeroAny {
         }
     }
 
-    var mostRecentWindowRecursive: Window? {
-        if let window = self as? Window { return window }
+    var mostRecentWindowRecursive: Window? { mostRecentWindowRecursive { _ in true } }
+
+    func mostRecentWindowRecursive(where matches: (Window) -> Bool) -> Window? {
+        if let window = self as? Window { return matches(window) ? window : nil }
         // Every child in turn, not just the most recent: that can be an empty root container while a
         // floating window sits beside it.
         for child in _mruChildren {
-            if let window = child.mostRecentWindowRecursive { return window }
+            if let window = child.mostRecentWindowRecursive(where: matches) { return window }
         }
         return nil
     }

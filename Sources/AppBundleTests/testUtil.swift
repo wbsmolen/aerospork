@@ -122,8 +122,10 @@ func setUpWorkspacesForTests() {
     check(focus.workspace.isEffectivelyEmpty)
     check(focus.workspace === Workspace.all.singleOrNil(), Workspace.all.map(\.description).joined(separator: ", "))
 
-    TestApp.shared.focusedWindow = nil
-    TestApp.shared.windows = []
+    for app in [TestApp.shared, TestApp.other] {
+        app.focusedWindow = nil
+        app.windows = []
+    }
 }
 
 extension ParsedCmd {
