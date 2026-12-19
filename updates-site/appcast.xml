@@ -8,6 +8,24 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <link>https://aerospork.app/appcast.xml</link>
         <description>Updates for AeroSpork, an i3-like tiling window manager for macOS.</description>
         <language>en</language>
+        <sparkle:bundleIdentifier>com.wbs.aerospork</sparkle:bundleIdentifier>
+        <item>
+            <title>1.7.3</title>
+            <pubDate>Sat, 19 Dec 2026 17:34:33 -0600</pubDate>
+            <link>https://github.com/wbsmolen/aerospork</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
+            <sparkle:version>1.7.3</sparkle:version>
+            <sparkle:shortVersionString>1.7.3</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<p>In-app updates now use the latest Sparkle, with its security fixes.</p>
+<h3>Security</h3>
+<ul>
+<li>In-app updates use Sparkle 2.11.0, which adds Sparkle&#x27;s own security fixes for update links and feed handling.</li>
+</ul>
+<p><a href="https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md">Changes in earlier versions</a></p>
+]]></description>
+            <enclosure url="https://github.com/wbsmolen/aerospork/releases/download/v1.7.3/AeroSpork-1.7.3.zip" length="7047627" type="application/octet-stream" sparkle:edSignature="xNKDKjh3w3MOokGYn6JDU9pfRGj9omZmxfiaGPYcv00dfrE2gw46QOKJRITSKSrKFaf8dIIajU2y/rBbedVFCA=="/>
+        </item>
         <item>
             <title>1.7.2</title>
             <pubDate>Sat, 19 Dec 2026 17:05:49 -0600</pubDate>
@@ -56,30 +74,9 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 ]]></description>
             <enclosure url="https://github.com/wbsmolen/aerospork/releases/download/v1.7.1/AeroSpork-1.7.1.zip" length="7036570" type="application/octet-stream" sparkle:edSignature="WYSqwKJZ5JMOB4VQrma7g8jyB5zW23jIvgviiNTVejOi4/DNuJ5bN66GlFRc2h86yxc+UQTvaYrxxVTB7MMZCA=="/>
         </item>
-        <item>
-            <title>1.7.0</title>
-            <pubDate>Sat, 12 Dec 2026 16:35:40 -0600</pubDate>
-            <link>https://github.com/wbsmolen/aerospork</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
-            <sparkle:version>1.7.0</sparkle:version>
-            <sparkle:shortVersionString>1.7.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<p>With <code>new-window-placement = &#x27;longer-side&#x27;</code>, a new window splits the focused tile across its longer side, so a wide monitor fills with columns instead of thin strips.</p>
-<h3>Upgrade notes</h3>
-<ul>
-<li>If your config sets <code>new-window-placement = &#x27;longer-side&#x27;</code> and you go back to 1.6.1 or earlier, that version refuses the whole config and runs the default config. Version 1.6.2 only warns and opens new windows beside the focused one.</li>
-</ul>
-<h3>Added</h3>
-<ul>
-<li><code>new-window-placement = &#x27;longer-side&#x27;</code> splits the focused window&#x27;s tile between it and the new window, across the tile&#x27;s longer side. On a monitor narrower than 2:1 the result is the same as <code>nest</code>. On an ultrawide, the first windows open as columns. The other windows keep their size, and when the new window closes, the window it split from gets its space back. Settings, General, lists it as Longer side.</li>
-</ul>
-<p><a href="https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md">Changes in earlier versions</a></p>
-]]></description>
-            <enclosure url="https://github.com/wbsmolen/aerospork/releases/download/v1.7.0/AeroSpork-1.7.0.zip" length="7623842" type="application/octet-stream" sparkle:edSignature="WsBcXJ6zvZr0WtXX8qwGgmb85GqeUi7UIPJmNgEMGXaHammOMJKc/ZTPSQJ8/WKjsXiTzLniWKs4C7+8PHf2Cw=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 3W8/pQb0QdG6FQ7d0Nx2ugV31qm+8kCViDrCTkU4lSCUaK/h3Tw1/FyEobzDx/Axm8GEbwNex10j2xmlfjBHBg==
-length: 5983
+edSignature: Ezx/MwOr0iHKOqBD3AeilhUCbK28R8ZnqrIYvOpO6ZZKr43p443bvASKcyejKDWOJDm50IahcS5XE1TkwsMPDQ==
+length: 5313
 -->
