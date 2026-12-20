@@ -17,6 +17,10 @@ How to write this file. script/publish-release.sh reads the section of the versi
 
 ## Unreleased
 
+### Fixed
+
+- When several displays have fullscreen windows, a move now prefers the window behind the fullscreen app on the focused workspace. An app's own fullscreen window no longer redirects focus to one of its other windows.
+
 ## 1.7.3 (2026-12-19)
 
 In-app updates now use the latest Sparkle, with its security fixes.
