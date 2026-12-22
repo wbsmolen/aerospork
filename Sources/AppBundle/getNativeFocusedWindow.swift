@@ -11,6 +11,8 @@ private var focusedApp: (any AbstractApp)? {
             return appForTests
         } else {
             check(appForTests == nil)
+            // AeroSpork's own Settings window, which `MacApp.getOrRegister` never takes.
+            if NSApp.isActive, NSApp.keyWindow != nil { throw NativeFocusUnregistered() }
             return try await NSWorkspace.shared.frontmostApplication.flatMapAsyncMainActor(MacApp.getOrRegister)
         }
     }
@@ -21,9 +23,22 @@ private var focusedApp: (any AbstractApp)? {
 /// Not the same answer as `nil`, "no focused window". See `syncFocusFromMacOs`.
 struct NativeFocusUnknown: Error {}
 
+/// macOS named a focused window that AeroSpork does not have: its own Settings window, one that waits for the
+/// mouse button to come up, or one whose registration failed.
+struct NativeFocusUnregistered: Error {}
+
+/// Whether the last answered read said so. The keyboard is then in a window the user chose, so AeroSpork must not
+/// pick another one to give it to (#97).
+@MainActor private(set) var nativeFocusIsUnregistered = false
+
+/// Nil also for a window AeroSpork does not have.
 @MainActor
 func getNativeFocusedWindow() async throws -> Window? {
-    try await focusedApp?.getFocusedWindow()
+    do {
+        return try await focusedApp?.getFocusedWindow()
+    } catch is NativeFocusUnregistered {
+        return nil
+    }
 }
 
 /// Takes macOS's focused window into the model -- unless the app did not answer.
@@ -39,9 +54,13 @@ func syncFocusFromMacOs() async throws {
     do {
         let app = try await focusedApp
         nativeFocused = try await app?.getFocusedWindow() ?? app.flatMap(windowBehindFullscreen)
+        nativeFocusIsUnregistered = false
     } catch is NativeFocusUnknown {
         debugLog("focused-window read went unanswered; keeping the model's focus as it is")
         return
+    } catch is NativeFocusUnregistered {
+        nativeFocused = nil
+        nativeFocusIsUnregistered = true
     }
     if let nativeFocused { try await debugWindowsIfRecording(nativeFocused) }
     switch scratchpadFocus(for: nativeFocused) {

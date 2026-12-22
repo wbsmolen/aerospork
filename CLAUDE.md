@@ -45,7 +45,7 @@ All anchors are in `dev-docs/architecture.md`.
 | `TilingContainer.awayWindows`, minimize, hide, fullscreen | `#away-windows` | `AwayWindowTest` |
 | Native tabs, `MacApp.swift` window lists, Finder | `#native-tabs` | `NativeTabsTest` |
 | `ScratchpadContainer.swift`, `move-node-to-scratchpad`, `scratchpad` | `#the-scratchpad` | `ScratchpadTest` |
-| Focus, `getNativeFocusedWindow.swift`, `focus.swift` | `#taking-focus-from-macos` | `InvoluntaryFocusTest`, `FocusCacheTest` |
+| Focus, `getNativeFocusedWindow.swift`, `focus.swift` | `#taking-focus-from-macos` | `InvoluntaryFocusTest`, `FocusCacheTest`, `UnregisteredWindowTest` |
 | `on-window-detected`, popups, retries | `#window-rules-run-to-the-end` | `WindowDetectionRetryTest` |
 | Workspace creation and garbage collection | `#which-workspaces-exist` | `PersistentWorkspacesTest`, `PerfInvariantsTest` |
 | `layout/refresh.swift`, `util/RefreshScheduler.swift` | `#refresh-and-layout` | `RefreshSchedulerTest`, `AxWriteTest` |
@@ -81,6 +81,8 @@ One line each, the rest:
   socket. Open Settings with `openSettingsWindow()`, not `SettingsLink`. `OwnWindowsAndSingleInstanceTest`.
 - Session entry points call `syncFocusFromMacOs`, never `updateFocusCache`. An unanswered read throws
   `NativeFocusUnknown` and leaves the cache alone (#39). `InvoluntaryFocusTest`.
+- A click raises a window only on the bare desktop; elsewhere follow what macOS focused. An AX notification that is
+  "already registered" is subscribed, not failed (#97). `UnregisteredWindowTest`.
 - Window rules run inside `shieldedFromCancellation`. A retry nothing else would trigger goes through
   `scheduleFollowUpRefresh`. `WindowDetectionRetryTest`.
 - Away windows leave through `leaveTilesForMacos`, come back through `takeAwaySlot`. Places are "what preceded

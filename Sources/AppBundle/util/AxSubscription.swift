@@ -16,11 +16,31 @@ class AxSubscription {
 
     /// All of `keys`, or nil. Partly subscribed, `deinit` takes back what did succeed. A window's
     /// notifications carry its `windowId` as their refcon (`axRefcon`).
-    static func subscribe(_ obs: AXObserver, _ ax: AXUIElement, _ keys: [String], windowId: UInt32? = nil) -> AxSubscription? {
+    ///
+    /// "Already registered" is success. An add that waits out `axMessagingTimeout` is still carried out once the
+    /// app answers again, and a remove can get lost the same way. macOS then refuses every later add for that
+    /// element, but goes on delivering, with the refcon of the first add, which is the same window's id. Taken for
+    /// a failure, the window stayed unmanaged until the app or AeroSpork restarted (#97).
+    static func subscribe(
+        _ obs: AXObserver,
+        _ ax: AXUIElement,
+        _ keys: [String],
+        windowId: UInt32? = nil,
+        add: (AXObserver, AXUIElement, CFString, UnsafeMutableRawPointer?) -> AXError = AXObserverAddNotification,
+    ) -> AxSubscription? {
         let subscription = AxSubscription(obs: obs, ax: ax)
+        var adopted = 0
         for key in keys {
-            if AXObserverAddNotification(obs, ax, key as CFString, axRefcon(windowId: windowId)) != .success { return nil }
+            let error = add(obs, ax, key as CFString, axRefcon(windowId: windowId))
+            guard error == .success || error == .notificationAlreadyRegistered else {
+                debugLog("AX: could not subscribe window \(windowId ?? 0) to \(key), AX result \(error.rawValue)")
+                return nil
+            }
+            if error == .notificationAlreadyRegistered { adopted += 1 }
             subscription.notifKeys.insert(key)
+        }
+        if adopted > 0 {
+            AppLog.session.notice("window \(windowId ?? 0, privacy: .public): macOS already had \(adopted, privacy: .public) of its \(keys.count, privacy: .public) notifications registered, from an attempt the app answered late")
         }
         return subscription
     }

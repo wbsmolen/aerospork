@@ -323,7 +323,7 @@ final class MacApp: AbstractApp {
                 }
                 guard windows.threadGuarded.getOrRegisterAxWindow(windowId: id, element, axObserver.threadGuarded) != nil else {
                     debugLog("FOCUS: could not register window \(id)")
-                    return nil
+                    throw NativeFocusUnregistered()
                 }
                 return id
             }
@@ -857,7 +857,10 @@ extension [UInt32: AxWindow] {
         if let existing = self[id] { return existing }
         // Delay new window detection if mouse is down
         // It helps with apps that allow dragging their tabs out to create new windows
-        if isLeftMouseButtonDown { return nil }
+        if isLeftMouseButtonDown {
+            debugLog("AX: window \(id) waits for the mouse button to come up")
+            return nil
+        }
 
         if let window = AxWindow.new(windowId: id, axWindow, observer) {
             self[id] = window

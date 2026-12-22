@@ -41,11 +41,14 @@ final class TestApp: AbstractApp {
     }
     /// Fail the focused-window read the way an app that misses `axMessagingTimeout` does.
     @MainActor var focusedWindowReadTimesOut = false
+    /// Name a window AeroSpork does not have, the way `MacApp` does when registration fails.
+    @MainActor var focusedWindowIsUnregistered = false
     /// On a real app, each read is an AX round trip.
     @MainActor var focusedWindowReads = 0
     @MainActor func getFocusedWindow() throws -> Window? {
         focusedWindowReads += 1
         if focusedWindowReadTimesOut { throw NativeFocusUnknown() }
+        if focusedWindowIsUnregistered { throw NativeFocusUnregistered() }
         return _focusedWindow
     }
 }

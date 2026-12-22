@@ -277,6 +277,18 @@ and workspace switches bounced back (#39).
 
 **Test.** `InvoluntaryFocusTest`, `FocusCacheTest`.
 
+**Rule.** AeroSpork raises a window after a click only when the click was on the bare desktop of another
+monitor. After any other click it follows the window macOS focused (`clickedOnOtherMonitor`). While the
+keyboard is in a window AeroSpork does not have (`nativeFocusIsUnregistered`), the death of another window
+raises nothing. **Reason.** Such a window reads as no focused window, so AeroSpork took a click on it for a
+click on the desktop, and raised another app over it (#97). **Test.** `UnregisteredWindowTest`.
+
+**Rule.** `AxSubscription.subscribe` takes `kAXErrorNotificationAlreadyRegistered` as success. **Reason.** An
+app that misses `axMessagingTimeout` still carries out the request later, so macOS holds a registration that
+AeroSpork believes failed. It refuses every later one, but it goes on delivering, with the window id of the
+first. Taken for a failure, the window stayed unmanaged until the app or AeroSpork restarted (#97). **Test.**
+`UnregisteredWindowTest.testANotificationMacOsAlreadyRegisteredCountsAsSubscribed`.
+
 ### Window rules run to the end
 
 **Rule.** A window in `MacWindow.allWindowsMap` is never new again, so `on-window-detected` rules (at
