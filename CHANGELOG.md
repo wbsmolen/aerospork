@@ -20,6 +20,7 @@ How to write this file. script/publish-release.sh reads the section of the versi
 ### Fixed
 
 - `close` and `close-all-windows-but-current` no longer close a window behind the one that you type in. When AeroSpork does not manage that window, such as its own Settings window or a popup, they close nothing. In a terminal, they also report an error.
+- Switching to an empty workspace no longer sends you back when macOS reports a hidden window from another workspace.
 
 ## 1.7.4 (2026-12-22)
 

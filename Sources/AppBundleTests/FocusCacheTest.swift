@@ -13,6 +13,22 @@ final class FocusCacheTest: XCTestCase {
         resetFocusCacheForTests()
     }
 
+    func testHiddenWindowDoesNotUndoFocusOnAnEmptyWorkspace() {
+        let hidden = TestWindow.new(id: 1, parent: Workspace.get(byName: "source").rootTilingContainer)
+        let target = Workspace.get(byName: "empty")
+        hidden.isHiddenInCornerForTest = true
+
+        XCTAssertTrue(target.focusWorkspace())
+        updateFocusCache(hidden)
+
+        assertEquals(focus.workspace.name, "empty")
+        XCTAssertNil(focus.windowOrNil)
+
+        hidden.isHiddenInCornerForTest = false
+        updateFocusCache(hidden)
+        XCTAssertTrue(focus.windowOrNil === hidden)
+    }
+
     /// The reported bug. Switching to a workspace landed focus -- and therefore the active
     /// workspace, and therefore `move-mouse` -- on a different monitor entirely.
     ///
