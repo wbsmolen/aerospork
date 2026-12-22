@@ -10,6 +10,27 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <language>en</language>
         <sparkle:bundleIdentifier>com.wbs.aerospork</sparkle:bundleIdentifier>
         <item>
+            <title>1.7.4</title>
+            <pubDate>Tue, 22 Dec 2026 16:19:13 -0600</pubDate>
+            <link>https://github.com/wbsmolen/aerospork</link>
+            <sparkle:fullReleaseNotesLink>https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
+            <sparkle:version>1.7.4</sparkle:version>
+            <sparkle:shortVersionString>1.7.4</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <description><![CDATA[<p>A window that AeroSpork refused to tile until you restarted it, and a click that brought another app forward, are both fixed.</p>
+<h3>Fixed</h3>
+<ul>
+<li>A window no longer stays unmanaged after its app was too busy to answer AeroSpork in time. AeroSpork takes the window the next time that it looks, with no restart. Thanks to @globalshrug for the report and the trace (#97).</li>
+<li>A click on a window that AeroSpork does not manage, on another display, no longer brings a different app in front of it (#97).</li>
+<li>When a window closes while you type in one that AeroSpork does not manage, such as its own Settings window, AeroSpork no longer brings another app forward.</li>
+<li>A drag that starts on one display and ends on another no longer moves focus to the second display. Neither does a click on the menu bar of the second display.</li>
+<li>When several displays have fullscreen windows, a move now prefers the window behind the fullscreen app on the focused workspace. An app&#x27;s own fullscreen window no longer redirects focus to one of its other windows.</li>
+</ul>
+<p><a href="https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md">Changes in earlier versions</a></p>
+]]></description>
+            <enclosure url="https://github.com/wbsmolen/aerospork/releases/download/v1.7.4/AeroSpork-1.7.4.zip" length="7053330" type="application/octet-stream" sparkle:edSignature="XSHs96MTS0x+BrOLZSXhJ0vwGCEz3ol6is6otWyf1Bkp4bOCTFcZ78ssRMYx8rBwEpit1cTwqcWikvOxmwRkAQ=="/>
+        </item>
+        <item>
             <title>1.7.3</title>
             <pubDate>Sat, 19 Dec 2026 17:34:33 -0600</pubDate>
             <link>https://github.com/wbsmolen/aerospork</link>
@@ -47,36 +68,9 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
 ]]></description>
             <enclosure url="https://github.com/wbsmolen/aerospork/releases/download/v1.7.2/AeroSpork-1.7.2.zip" length="7039510" type="application/octet-stream" sparkle:edSignature="tVhYiLSc5K7o6C6LPVWd5txf2XGcqOXMXK3Lz65Sxy+9LLgnEKsBOU1OnvTqNsOV2d8GoTC/Gnzo4LtaIKrrBA=="/>
         </item>
-        <item>
-            <title>1.7.1</title>
-            <pubDate>Sat, 12 Dec 2026 17:16:04 -0600</pubDate>
-            <link>https://github.com/wbsmolen/aerospork</link>
-            <sparkle:fullReleaseNotesLink>https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
-            <sparkle:version>1.7.1</sparkle:version>
-            <sparkle:shortVersionString>1.7.1</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<p>Workspace switches are more reliable when an app is slow to respond, and diagnostics include fewer details from your config.</p>
-<h3>Changed</h3>
-<ul>
-<li>Verbose tracing now shows the window IDs reported by macOS and used by AeroSpork, and whether a move targeted a fullscreen, hidden or background window.</li>
-</ul>
-<h3>Fixed</h3>
-<ul>
-<li>If macOS times out while identifying a newly focused window, AeroSpork keeps its last focus information so a late reply does not undo a workspace switch.</li>
-</ul>
-<h3>Security</h3>
-<ul>
-<li>Config errors and warnings no longer quote config values in the unified log. Settings still shows the details.</li>
-<li><code>debug-windows</code> lists the commands in matching window rules without their arguments. Review the output for personal information before sharing it.</li>
-<li>The app and CLI no longer include local paths from the Mac that built them.</li>
-</ul>
-<p><a href="https://github.com/wbsmolen/aerospork/blob/main/CHANGELOG.md">Changes in earlier versions</a></p>
-]]></description>
-            <enclosure url="https://github.com/wbsmolen/aerospork/releases/download/v1.7.1/AeroSpork-1.7.1.zip" length="7036570" type="application/octet-stream" sparkle:edSignature="WYSqwKJZ5JMOB4VQrma7g8jyB5zW23jIvgviiNTVejOi4/DNuJ5bN66GlFRc2h86yxc+UQTvaYrxxVTB7MMZCA=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: Ezx/MwOr0iHKOqBD3AeilhUCbK28R8ZnqrIYvOpO6ZZKr43p443bvASKcyejKDWOJDm50IahcS5XE1TkwsMPDQ==
-length: 5313
+edSignature: 2sxxDrY/wCuBuZWdG7CT6qtUlAoJyESZG/U4KEfKTom/MAIZMWGGpiwnh5gsY9QyF+Dy9t+E8LMW2aHxX4giCA==
+length: 5490
 -->
