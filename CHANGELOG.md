@@ -17,6 +17,18 @@ How to write this file. script/publish-release.sh reads the section of the versi
 
 ## Unreleased
 
+## 1.7.4 (2026-12-22)
+
+A window that AeroSpork refused to tile until you restarted it, and a click that brought another app forward, are both fixed.
+
+### Fixed
+
+- A window no longer stays unmanaged after its app was too busy to answer AeroSpork in time. AeroSpork takes the window the next time that it looks, with no restart. Thanks to @globalshrug for the report and the trace (#97).
+- A click on a window that AeroSpork does not manage, on another display, no longer brings a different app in front of it (#97).
+- When a window closes while you type in one that AeroSpork does not manage, such as its own Settings window, AeroSpork no longer brings another app forward.
+- A drag that starts on one display and ends on another no longer moves focus to the second display. Neither does a click on the menu bar of the second display.
+- When several displays have fullscreen windows, a move now prefers the window behind the fullscreen app on the focused workspace. An app's own fullscreen window no longer redirects focus to one of its other windows.
+
 ## 1.7.3 (2026-12-19)
 
 In-app updates now use the latest Sparkle, with its security fixes.

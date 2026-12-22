@@ -158,8 +158,9 @@ final class MacWindow: Window {
                     // of the SAME app (cmd-W in Chrome keys Chrome's next window), and skipping the push
                     // on the pid alone left the keyboard on a window parked off screen.
                     if focus.workspace != deadWindowWorkspace || focus.windowOrNil?.app.pid != app.pid {
-                        // Force focus: otherwise macOS leaves the app focused with no window to type into.
-                        deadWindowFocus.windowOrNil?.nativeFocus()
+                        // Force focus: otherwise macOS leaves the app focused with no window to type into. Not
+                        // when the keyboard is in a window we don't have, which this would cover (#97).
+                        if !nativeFocusIsUnregistered { deadWindowFocus.windowOrNil?.nativeFocus() }
                     }
                 case .macosPopupWindowsContainer, .macosMinimizedWindowsContainer, .scratchpadContainer:
                     break // Don't switch back on popup destruction

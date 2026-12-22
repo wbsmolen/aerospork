@@ -1173,9 +1173,10 @@ AeroSpork workspaces and macOS Spaces are separate. Native fullscreen uses its o
 AeroSpork cannot move a native fullscreen window into a tiled workspace. To move that window,
 leave fullscreen first.
 
-A window behind a fullscreen app can be moved. Bring its app to the front, for example with
-`cmd-tab`, and run the move. AeroSpork acts on that app's most recent window behind the fullscreen
-one.
+To move a window behind another app's fullscreen window, bring its app to the front with
+`cmd-tab` and run the move. If macOS reports no focused window, AeroSpork uses that app's
+most recent window behind the fullscreen one. If several displays qualify, AeroSpork prefers
+the focused workspace. If none of the matches are there, focus stays where it was.
 
 If a move still fails, capture a <<verbose-tracing,trace>> during the failed move. The trace names
 the window that the move acted on and why it was refused. When reporting the problem, include the

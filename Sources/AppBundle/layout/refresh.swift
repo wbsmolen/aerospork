@@ -74,6 +74,7 @@ func runRefreshSessionBlocking(
 func runSession<T>(
     _ event: RefreshSessionEvent,
     _ token: RunSessionGuard,
+    pushesFocus: Bool = true,
     body: @MainActor () async throws -> T,
 ) async throws -> T {
     let startTime = Date()
@@ -128,7 +129,7 @@ func runSession<T>(
             // `updateFocusCache` deliberately does NOT update that variable while one of our own
             // requests is in flight, so it can name a window macOS is about to move away from; skipping
             // on it would drop a focus the user just asked for.
-            if focusBefore?.windowId != focusAfter?.windowId {
+            if pushesFocus, focusBefore?.windowId != focusAfter?.windowId {
                 debugLog("SESSION: Focus changed from \(focusBefore?.windowId ?? 0) to \(focusAfter?.windowId ?? 0)")
                 if !event.isUserInitiated {
                     AppLog.session.notice("focus synced to macOS by \(event.description, privacy: .public): \(focusBefore?.windowId ?? 0, privacy: .public) -> \(focusAfter?.windowId ?? 0, privacy: .public)")

@@ -65,7 +65,15 @@ class GlobalObserver {
             }
         }
 
-        NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in
+        var pressedOnDesktop = false
+        NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { event in
+            // Both ends of the click, and now: a drag can end on the desktop, and a close button uncovers it.
+            let isDesktop = isDesktop(at: NSEvent.mouseLocation)
+            if event.type == .leftMouseDown {
+                pressedOnDesktop = isDesktop
+                return
+            }
+            let onDesktop = pressedOnDesktop && isDesktop
             runDetached("didActivateApp") {
                 guard let token: RunSessionGuard = .isServerEnabled else { return }
                 resetClosedWindowsCache()
@@ -73,11 +81,8 @@ class GlobalObserver {
                 let mouseLocation = mouseLocation
                 let clickedMonitor = mouseLocation.monitorApproximation
                 switch () {
-                    // Detect clicks on desktop of different monitors
                     case _ where clickedMonitor.activeWorkspace != focus.workspace:
-                        _ = try await runSession(.globalObserverLeftMouseUp, token) {
-                            clickedMonitor.activeWorkspace.focusWorkspace()
-                        }
+                        try await clickedOnOtherMonitor(clickedMonitor.activeWorkspace, onDesktop: onDesktop, token)
                     // Detect close button clicks for unfocused windows. Yes, kAXUIElementDestroyedNotification is that unreliable
                     //  And trigger new window detection that could be delayed due to mouseDown event
                     default:
@@ -85,6 +90,34 @@ class GlobalObserver {
                 }
             }
         }
+    }
+
+    /// A click on the monitor that shows `workspace`, which is not the focused one. On the bare desktop, the
+    /// workspace takes focus and its most recent window comes forward. Anywhere else macOS has already given the
+    /// keyboard to what was clicked, and this only follows it: raising a window put another app over the clicked
+    /// one whenever AeroSpork did not have that window (#97).
+    @MainActor
+    static func clickedOnOtherMonitor(_ workspace: Workspace, onDesktop: Bool, _ token: RunSessionGuard) async throws {
+        try await runSession(.globalObserverLeftMouseUp, token, pushesFocus: onDesktop) {
+            let clicked: Window?
+            do {
+                clicked = onDesktop ? nil : try await getNativeFocusedWindow()
+            } catch is NativeFocusUnknown {
+                return // the keyboard may not have moved, and once the app answers, the focus sync follows it (#39)
+            }
+            // The keyboard stayed on another workspace: a drag that ended here, or the menu bar.
+            if let actual = clicked?.visualWorkspace, actual != workspace { return }
+            if clicked?.focusWindow() != true { _ = workspace.focusWorkspace() }
+        }
+    }
+
+    /// The desktop and its icons are windows below the normal level. By hit shape, not by bounds, so an overlay
+    /// that lets clicks through does not count. No Accessibility call; about 0.2 ms.
+    @MainActor
+    private static func isDesktop(at point: NSPoint) -> Bool {
+        let id = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+        let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(id)) as? [[String: Any]]
+        return (info?.first?[kCGWindowLayer as String] as? Int).map { $0 < 0 } ?? false
     }
 
     // DisplayLink docks fire didChangeScreenParametersNotification in bursts during a single
