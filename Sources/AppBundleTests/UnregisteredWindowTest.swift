@@ -117,6 +117,94 @@ final class UnregisteredWindowTest: XCTestCase {
         XCTAssertTrue(body.contains("if !nativeFocusIsUnregistered { deadWindowFocus.windowOrNil?.nativeFocus() }"))
     }
 
+    // MARK: - Commands that close
+
+    private func assertCloseClosesNothing(line: UInt = #line) async throws {
+        let before = Workspace.all.flatMap(\.allLeafWindowsRecursive).map(\.windowId)
+        for command in ["close", "close-all-windows-but-current"] {
+            let result = try await runSession(.hotkeyBinding, .forceRun) { try await self.run(command) }
+            XCTAssertEqual(result.exitCode, 1, command, line: line)
+            XCTAssertEqual(result.stderr, ["AeroSpork doesn't manage the focused window, so nothing was closed"], line: line)
+        }
+        XCTAssertEqual(Workspace.all.flatMap(\.allLeafWindowsRecursive).map(\.windowId), before, line: line)
+    }
+
+    /// The Settings window is in front, and `close` closed the window behind it.
+    func testCloseDoesNotFallOnTheWindowBehindOneWeDoNotHave() async throws {
+        let behind = TestWindow.new(id: 1, parent: left.rootTilingContainer)
+        let other = TestWindow.new(id: 2, parent: left.rootTilingContainer)
+        XCTAssertTrue(behind.focusWindow())
+        TestApp.shared.focusedWindowIsUnregistered = true
+        try await assertCloseClosesNothing()
+
+        // An id names a window all the same, and so does a callback's environment.
+        try await runSession(.hotkeyBinding, .forceRun) {
+            _ = try await self.run("close --window-id 2")
+            _ = try await self.run("close", .defaultEnv.copy(\.windowId, 1))
+        }
+        XCTAssertFalse(behind.isBound || other.isBound)
+    }
+
+    /// A terminal's dropdown window, for one, is a popup, which `focus` never names.
+    func testCloseDoesNotFallOnTheWindowBehindAPopup() async throws {
+        let behind = TestWindow.new(id: 1, parent: left.rootTilingContainer)
+        TestWindow.new(id: 2, parent: left.rootTilingContainer)
+        XCTAssertTrue(behind.focusWindow())
+        let popup = TestWindow.new(id: 3, parent: macosPopupWindowsContainer)
+        defer { popup.unbindFromParent() } // no test resets that container
+        TestApp.shared.focusedWindow = popup
+        try await assertCloseClosesNothing()
+    }
+
+    /// We know the app in front, if not its window, and it is not the one of the window `focus` still names.
+    func testCloseWaitsForAnAppThatCameToTheFrontAndDoesNotAnswer() async throws {
+        let behind = TestWindow.new(id: 1, parent: left.rootTilingContainer, app: .other)
+        let busy = TestWindow.new(id: 2, parent: left.rootTilingContainer)
+        XCTAssertTrue(behind.focusWindow())
+        TestApp.shared.focusedWindowReadTimesOut = true
+        try await assertCloseClosesNothing()
+
+        // A busy app the user was in all along can still lose its window.
+        TestApp.shared.focusedWindowReadTimesOut = false
+        TestApp.shared.focusedWindow = busy
+        try await syncFocusFromMacOs()
+        TestApp.shared.focusedWindowReadTimesOut = true
+        try await syncFocusFromMacOs()
+        assertEquals(try await run("close").exitCode, 0)
+        XCTAssertFalse(busy.isBound)
+    }
+
+    /// The click moves the model to the other workspace without raising anything there.
+    func testCloseAfterAClickOnAWindowWeDoNotHaveClosesNothingEvenWhenItsAppStopsAnswering() async throws {
+        XCTAssertTrue(TestWindow.new(id: 1, parent: left.rootTilingContainer).focusWindow())
+        TestWindow.new(id: 2, parent: right.rootTilingContainer)
+        TestApp.shared.focusedWindowIsUnregistered = true
+        try await click(onDesktop: false)
+        XCTAssertTrue(focus.workspace === right)
+        TestApp.shared.focusedWindowReadTimesOut = true
+        try await assertCloseClosesNothing()
+    }
+
+    /// A `focus` binding, then `close` before macOS carried the first one out.
+    func testCloseFollowsAFocusRequestThatIsStillInFlight() async throws {
+        let target = TestWindow.new(id: 1, parent: left.rootTilingContainer)
+        XCTAssertTrue(target.focusWindow())
+        TestApp.shared.focusedWindowIsUnregistered = true
+        expectNativeFocus(target.windowId)
+        try await syncFocusFromMacOs()
+        assertEquals(try await run("close").exitCode, 0)
+        XCTAssertFalse(target.isBound)
+    }
+
+    func testAnAppThatCannotRegisterIsNotReportedAsNoWindow() throws {
+        let body = try sourceBody("private var focusedApp:", in: "Sources/AppBundle/getNativeFocusedWindow.swift")
+        XCTAssertTrue(body.contains("if app == nil, MacApp.failedPids[front.processIdentifier] != nil { throw NativeFocusUnregistered() }"))
+    }
+
+    private func run(_ command: String, _ env: CmdEnv = .defaultEnv) async throws -> CmdResult {
+        try await parseCommand(command).cmdOrDie.run(env, .emptyStdin)
+    }
+
     // MARK: - Registration
 
     func testAWindowThatCannotRegisterIsNotReportedAsNoWindow() throws {
