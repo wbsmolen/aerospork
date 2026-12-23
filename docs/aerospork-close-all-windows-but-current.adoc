@@ -30,7 +30,8 @@ include::util/conditional-options-header.adoc[]
 // =========================================================== Exit status
 include::util/exit-status.adoc[]
 
-The command exits 1 on an empty workspace, and when an app does not quit.
+The command exits 1 on an empty workspace, when an app does not quit, and when AeroSpork does not manage the focused window.
+In the last case it closes nothing.
 
 // =========================================================== Examples
 include::util/conditional-examples-header.adoc[]

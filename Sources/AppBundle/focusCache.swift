@@ -5,6 +5,8 @@ import AppKit
 /// The window we asked macOS to focus, and how long we are willing to wait for it to agree.
 @MainActor private var pendingNativeFocus: (windowId: UInt32, deadline: Date)? = nil
 
+@MainActor var nativeFocusIsPending: Bool { pendingNativeFocus.map { Date() < $0.deadline } ?? false }
+
 /// The last time macOS moved focus to another workspace on its own, and the window it moved us off.
 ///
 /// `runRefreshSessionBlocking` adopts macOS's focus BEFORE `refresh()` collects dead windows. So when
@@ -34,6 +36,7 @@ private let nativeFocusGrace: TimeInterval = 1.0
 /// test suite: `lastKnownNativeFocusedWindowId` left over from one test suppresses the adopt in the
 /// next, so the tests would pass or fail depending on their order.
 @MainActor func resetFocusCacheForTests() {
+    resetNativeFocusReadForTests()
     scratchpadWindowsPutAwayWhileNamed = []
     lastKnownNativeFocusedWindowId = nil
     pendingNativeFocus = nil
@@ -70,7 +73,7 @@ enum ScratchpadFocus: Equatable {
         scratchpadWindowsPutAwayWhileNamed = [] // macOS moved on
         return .nothing
     }
-    if let pending = pendingNativeFocus, Date() < pending.deadline { return .nothing }
+    if nativeFocusIsPending { return .nothing }
     guard scratchpadWindowsPutAwayWhileNamed.contains(nativeFocused.windowId) else { return .show }
     if let back = focus.windowOrNil, back.windowId != nativeFocused.windowId { return .focusBack(back) }
     return .nothing

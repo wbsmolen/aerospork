@@ -5,10 +5,7 @@ struct CloseAllWindowsButCurrentCommand: Command {
     let args: CloseAllWindowsButCurrentCmdArgs
 
     func run(_ env: CmdEnv, _ io: CmdIo) async throws -> Bool {
-        guard let target = args.resolveTargetOrReportError(env, io) else { return false }
-        guard let focused = target.windowOrNil else {
-            return io.err("Empty workspace")
-        }
+        guard let focused = args.resolveWindowToCloseOrReportError(env, io) else { return false }
         guard let workspace = focused.nodeWorkspace else {
             return io.err("Focused window '\(focused.windowId)' doesn't belong to workspace")
         }

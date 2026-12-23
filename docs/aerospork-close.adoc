@@ -22,6 +22,8 @@ aerospork close [-h|--help] [--quit-if-last-window] [--window-id <window-id>]
 For the focused window, macOS already offers cmd-w, so you do not need this command in a binding.
 Use it from a script, or with `--window-id` to close a window that does not have focus.
 
+When AeroSpork does not manage the focused window, such as its own Settings window or a popup, `close` without `--window-id` closes nothing and exits 1.
+
 // =========================================================== Options
 include::util/conditional-options-header.adoc[]
 
