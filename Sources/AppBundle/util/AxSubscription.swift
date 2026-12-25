@@ -46,7 +46,12 @@ class AxSubscription {
     }
 
     deinit {
-        axThreadToken.checkEquals(axTaskLocalAppThreadToken)
+        // If the app's run loop exited before MacApp.destroy ran, the last reference can
+        // drop on the main actor. Never unregister notifications from a foreign thread.
+        guard axThreadToken == axTaskLocalAppThreadToken else {
+            debugLog("AxSubscription released after its AX thread exited")
+            return
+        }
         for notifKey in notifKeys {
             AXObserverRemoveNotification(obs, ax, notifKey as CFString)
         }
