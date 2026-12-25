@@ -239,6 +239,24 @@ final class MonitorIdentityTest: XCTestCase {
         assertNotEquals(sortedMonitors[1].activeWorkspace.name, "on-b")
     }
 
+    func testAReplacementPanelDoesNotTakeAnEmptyBoundWorkspaceKeptForAnotherPanel() {
+        setUpWorkspacesForTests()
+        let a = panel(id: 1, x: 0, uuid: "AAAAAAAA-0000-0000-0000-000000000001")
+        let b = panel(id: 2, x: 1920, uuid: "BBBBBBBB-0000-0000-0000-000000000002")
+        config.preservedWorkspaceNames = ["on-b"]
+        testMonitors = [a, b]
+        rearrangeWorkspacesOnMonitors()
+        assertEquals(b.activeWorkspace.name, "on-b")
+
+        testMonitors = [a]
+        rearrangeWorkspacesOnMonitors()
+        let replacement = panel(id: 3, x: 1920, uuid: "CCCCCCCC-0000-0000-0000-000000000003")
+        testMonitors = [a, replacement]
+        rearrangeWorkspacesOnMonitors()
+
+        assertNotEquals(replacement.activeWorkspace.name, "on-b")
+    }
+
     // MARK: - Helpers
 
     private func resolve(_ description: MonitorDescription) -> Monitor? {
