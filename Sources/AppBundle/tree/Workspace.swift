@@ -35,7 +35,7 @@ private func getStubWorkspace(forPoint point: CGPoint) -> Workspace {
     // Materializes lazily: the first suitable name wins, so this costs one or two objects rather
     // than re-instantiating the whole keymap (the bloat `garbageCollectUnusedWorkspaces` removes).
     let isSuitable = { (ws: Workspace) in
-        ws.isEffectivelyEmpty && !ws.isVisible && ws.forceAssignedMonitor == nil
+        ws.isEffectivelyEmpty && !ws.isVisible && ws.forceAssignedMonitor == nil && !keptForAbsentPanels.contains(ws.name)
     }
     if let bound = config.preservedWorkspaceNames
         .sorted(by: { $0.toLogicalSegments() < $1.toLogicalSegments() })

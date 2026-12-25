@@ -102,6 +102,10 @@ enum ScratchpadFocus: Equatable {
     if let pending = pendingNativeFocus {
         if nativeFocused?.windowId == pending.windowId {
             pendingNativeFocus = nil // macOS agreed; resume trusting it
+            // Our own request, not macOS changing its mind. The user may have gone on to an empty workspace,
+            // which asks macOS for nothing, and adopting the late answer pulled them back. Not for a window
+            // that can't take focus yet: see the adopt below, whose retry this would spend.
+            if nativeFocused?.visualWorkspace != nil { lastKnownNativeFocusedWindowId = pending.windowId }
         } else if Date() < pending.deadline {
             return // still in flight -- do not adopt, and do not record it as last known either
         } else {
