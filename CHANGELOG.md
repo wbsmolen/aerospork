@@ -17,10 +17,14 @@ How to write this file. script/publish-release.sh reads the section of the versi
 
 ## Unreleased
 
+## 1.7.5 (2026-12-25)
+
+Closing a window from the keyboard can no longer hit one behind the window that you type in, and a crash when an app quits is fixed.
+
 ### Fixed
 
 - `close` and `close-all-windows-but-current` no longer close a window behind the one that you type in. When AeroSpork does not manage that window, such as its own Settings window or a popup, they close nothing. In a terminal, they also report an error.
-- AeroSpork no longer crashes when an app quits before its Accessibility cleanup can run.
+- AeroSpork no longer crashes when an app quits before its Accessibility cleanup can run. Thanks to @tadelv for the fix (#101).
 - A quick switch through a workspace with windows to an empty one no longer jumps back when the app on the way answers late. Thanks to @tadelv for the report (#102).
 - A new display in the place of a disconnected one no longer takes an empty workspace that waits for the disconnected display. Thanks to @tadelv for the fix (#103).
 
