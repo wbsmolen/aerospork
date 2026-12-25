@@ -32,13 +32,18 @@ private func getStubWorkspace(forPoint point: CGPoint) -> Workspace {
     // monitor they are looking at. Ordered by the same logical sort as `Workspace.all`, so "2"
     // comes before "10" and before "A".
     //
-    // Materializes lazily: the first suitable name wins, so this costs one or two objects rather
-    // than re-instantiating the whole keymap (the bloat `garbageCollectUnusedWorkspaces` removes).
+    // Stop at the first match rather than materializing every binding in the keymap.
+    let names = config.preservedWorkspaceNames.sorted { $0.toLogicalSegments() < $1.toLogicalSegments() }
+    // At cold start the pinned workspaces may not exist yet. Prefer this panel's bindings
+    // before an unassigned one, without materializing the rest of the keymap.
+    for name in names where config.workspaceToMonitorForceAssignment[name] != nil && !keptForAbsentPanels.contains(name) {
+        let ws = Workspace.get(byName: name)
+        if !ws.isVisible, ws.isEffectivelyEmpty, ws.forceAssignedMonitor?.rect.topLeftCorner == point { return ws }
+    }
     let isSuitable = { (ws: Workspace) in
         ws.isEffectivelyEmpty && !ws.isVisible && ws.forceAssignedMonitor == nil && !keptForAbsentPanels.contains(ws.name)
     }
-    if let bound = config.preservedWorkspaceNames
-        .sorted(by: { $0.toLogicalSegments() < $1.toLogicalSegments() })
+    if let bound = names
         .lazy
         .map({ Workspace.get(byName: $0) })
         .first(where: isSuitable)
@@ -445,4 +450,12 @@ private func isValidAssignment(workspace: Workspace, screen: CGPoint) -> Bool {
     } else {
         return true
     }
+}
+
+/// Cold start, before focus has materialized any workspace.
+@MainActor func resetWorkspaceToScreenStateForTests() {
+    workspaceNameToWorkspace = [:]
+    screenPointToVisibleWorkspace = [:]
+    visibleWorkspaceToScreenPoint = [:]
+    resetWorkspaceScreensForTests()
 }
