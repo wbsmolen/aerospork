@@ -77,7 +77,7 @@ Review the diff yourself for personal details that automated checks can miss.
    `./build-shell-completion.sh` changes.
 3. Push the branch and open a pull request against `main`. The template asks what the change does,
    why, and what a reviewer must look at.
-4. Wait for the `test` check. `main` requires it, and accepts a squash or a rebase merge only.
+4. Say in the pull request that `./run-tests.sh` passed. `main` accepts a squash or a rebase merge only.
 
 ## Rules the tests enforce
 
