@@ -173,20 +173,9 @@ extension TreeNode {
     }
 }
 
-extension Workspace {
-    /// Puts weights in points, which is what `resize` deals in. Layout does this as it goes, but a workspace
-    /// that has never been on screen has never been laid out, so its weights are still 1 each: `resize
-    /// width 500` then left that window 500 times the size of its siblings.
-    @MainActor
-    func denominateWeightsInPoints() {
-        let rect = workspaceMonitor.visibleRectPaddedByOuterGaps
-        rootTilingContainer.denominateWeights(width: rect.width, height: rect.height)
-    }
-}
-
 extension TilingContainer {
     @MainActor
-    fileprivate func scaleChildren(to size: CGFloat) {
+    private func scaleChildren(to size: CGFloat) {
         let sum = CGFloat(children.sumOfDouble { $0.getWeight(orientation) })
         for child in children {
             // `sum <= 0` needs `resize` to have driven every weight to zero or below. There is no
@@ -196,16 +185,58 @@ extension TilingContainer {
         }
     }
 
+    /// Resolve the split again because several commands can run before the next layout.
     @MainActor
-    fileprivate func denominateWeights(width: CGFloat, height: CGFloat) {
-        let isTiles = layout == .tiles
-        if isTiles { scaleChildren(to: orientation == .h ? width : height) }
-        for case let child as TilingContainer in children {
-            child.denominateWeights(
-                width: isTiles && orientation == .h ? child.getWeight(.h) : width,
-                height: isTiles && orientation == .v ? child.getWeight(.v) : height,
-            )
+    func splitForResize(in workspace: Workspace) -> (sizes: [CGFloat], minimums: [CGFloat]) {
+        let context = LayoutContext(workspace)
+        let gap = context.resolvedGaps.inner.get(orientation).toDouble()
+        var size = context.monitor.visibleRectPaddedByOuterGaps.getDimension(orientation)
+        for child in parentsWithSelf.reversed() {
+            guard let parent = child.parent as? TilingContainer, parent.orientation == orientation,
+                  parent.layout == .tiles, let index = child.ownIndex else { continue }
+            let split = parent.tileSizes(size, gap: gap)
+            size = split.sizes[index] - split.gaps[index]
         }
+        let split = tileSizes(size, gap: gap)
+        let minimums = split.minimums.map { max(1, $0) }
+        // If the windows cannot fit at all, preserve the proportional fallback used by layout.
+        return (split.sizes, minimums.reduce(0, +) <= size ? minimums : Array(repeating: 1, count: children.count))
+    }
+
+    @MainActor
+    private func tileSizes(_ size: CGFloat, gap rawGap: CGFloat) -> (sizes: [CGFloat], gaps: [CGFloat], minimums: [CGFloat]) {
+        // Weights are denominated in points, so whenever the container's real size stops matching the
+        // sum of its children's weights -- a different monitor, a new sibling, a workspace moved --
+        // the children have to be re-denominated before they can be rendered. Do it *proportionally*:
+        // every child keeps its share of the parent, so nothing can cross zero however much the
+        // container shrinks. This spread used to be additive -- the same `(size - sum) / count` came
+        // off every child -- which on a much narrower monitor drove small children to a negative
+        // weight and handed the AX API a negative size, i.e. a window that silently vanished. See
+        // LayoutRecursiveTest.testNarrowerMonitorScalesInsteadOfCollapsingSmallWindows.
+        scaleChildren(to: size)
+        // TRADEOFF: still a write-back from what is a render pass, but a harmless one -- it lands on
+        // the same weights it just computed, so it converges in one pass and repeated layouts of an
+        // unchanged tree agree to ~1 ULP (`Σ w * size / sum` doesn't re-sum to `size` exactly in
+        // binary floating point, so frames wobble in their last bits forever;
+        // LayoutRecursiveTest.testLayoutIsIdempotent allows a millipixel). Storing weights as
+        // fractions of the parent would drop the write entirely, but it buys nothing a user can see:
+        // `resize`, mouse-resize and balance-sizes are all denominated in points and would each need
+        // the parent's point size to convert. Do it only if the write-back itself starts costing.
+
+        let lastIndex = children.indices.last
+        // Interior gaps are split in half between the two neighbours that share them, and the
+        // container's outer edges get no gap at all (outer gaps are the monitor's job). So the
+        // first and last child each give back half a gap, and every boundary between two
+        // children ends up exactly `rawGap` wide. See LayoutRecursiveTest.testTilesHalfGapEdges.
+        let gaps = children.indices.map { i in rawGap - (i == 0 ? rawGap / 2 : 0) - (i == lastIndex ? rawGap / 2 : 0) }
+        // What is drawn, not the weights: a child the app won't shrink to its share gets its minimum
+        // and its siblings give the difference up. The weights stay the user's proportions.
+        let minimums = children.indices.map { i in
+            let min = children[i].minimumSize(orientation, innerGap: rawGap)
+            return min > 0 ? min + gaps[i] : 0
+        }
+        let sizes = distribute(children.map { $0.getWeight(orientation) }, minimums: minimums, total: size)
+        return (sizes, gaps, minimums)
     }
 
     @MainActor
@@ -221,42 +252,9 @@ extension TilingContainer {
             for case let window as Window in children { window.observedMinSize = nil }
         }
         lastLaidOutChildren = members
-        // Weights are denominated in points, so whenever the container's real size stops matching the
-        // sum of its children's weights -- a different monitor, a new sibling, a workspace moved --
-        // the children have to be re-denominated before they can be rendered. Do it *proportionally*:
-        // every child keeps its share of the parent, so nothing can cross zero however much the
-        // container shrinks. This spread used to be additive -- the same `(size - sum) / count` came
-        // off every child -- which on a much narrower monitor drove small children to a negative
-        // weight and handed the AX API a negative size, i.e. a window that silently vanished. See
-        // LayoutRecursiveTest.testNarrowerMonitorScalesInsteadOfCollapsingSmallWindows.
         let size = orientation == .h ? width : height
-        scaleChildren(to: size)
-        // TRADEOFF: still a write-back from what is a render pass, but a harmless one -- it lands on
-        // the same weights it just computed, so it converges in one pass and repeated layouts of an
-        // unchanged tree agree to ~1 ULP (`Σ w * size / sum` doesn't re-sum to `size` exactly in
-        // binary floating point, so frames wobble in their last bits forever;
-        // LayoutRecursiveTest.testLayoutIsIdempotent allows a millipixel). Storing weights as
-        // fractions of the parent would drop the write entirely, but it buys nothing a user can see:
-        // `resize`, mouse-resize and balance-sizes are all denominated in points and would each need
-        // the parent's point size to convert. Do it only if the write-back itself starts costing.
-
         let rawGap = context.resolvedGaps.inner.get(orientation).toDouble()
-        let lastIndex = children.indices.last
-        // Interior gaps are split in half between the two neighbours that share them, and the
-        // container's outer edges get no gap at all (outer gaps are the monitor's job). So the
-        // first and last child each give back half a gap, and every boundary between two
-        // children ends up exactly `rawGap` wide. See LayoutRecursiveTest.testTilesHalfGapEdges.
-        let gaps = children.indices.map { i in rawGap - (i == 0 ? rawGap / 2 : 0) - (i == lastIndex ? rawGap / 2 : 0) }
-        // What is drawn, not the weights: a child the app won't shrink to its share gets its minimum
-        // and its siblings give the difference up. The weights stay the user's proportions.
-        let sizes = distribute(
-            children.map { $0.getWeight(orientation) },
-            minimums: children.indices.map { i in
-                let min = children[i].minimumSize(orientation, innerGap: rawGap)
-                return min > 0 ? min + gaps[i] : 0
-            },
-            total: size,
-        )
+        let (sizes, gaps, _) = tileSizes(size, gap: rawGap)
         for (i, child) in children.enumerated() {
             try await child.layoutRecursive(
                 i == 0 ? point : point.addingOffset(orientation, rawGap / 2),

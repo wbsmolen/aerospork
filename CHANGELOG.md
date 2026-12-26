@@ -17,6 +17,10 @@ How to write this file. script/publish-release.sh reads the section of the versi
 
 ## Unreleased
 
+### Fixed
+
+- Resize shortcuts and the `resize` command start from the visible split. When a window reaches its minimum size, reversing direction moves the divider on the first step.
+
 ## 1.7.6 (2026-12-26)
 
 Switching to an empty workspace is more reliable when an app takes time to report which window has focus.

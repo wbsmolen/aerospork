@@ -38,20 +38,25 @@ struct ResizeCommand: Command {
         }
         guard let parent else { return io.err(target.windowOrNil == nil ? noWindowIsFocused : "This window isn't in a tiles layout, so it has no size of its own to change") }
         guard let orientation else { return false }
-        guard let node else { return false }
-        target.workspace.denominateWeightsInPoints()
+        guard let node, let index = node.ownIndex, parent.children.count > 1 else { return false }
+        let (sizes, minimums) = parent.splitForResize(in: target.workspace)
         let diff: CGFloat = switch args.units.val {
-            case .set(let unit): CGFloat(unit) - node.getWeight(orientation)
+            case .set(let unit): CGFloat(unit) - sizes[index]
             case .add(let unit): CGFloat(unit)
             case .subtract(let unit): -CGFloat(unit)
         }
 
-        guard let childDiff = diff.div(parent.children.count - 1) else { return false }
-        parent.children.lazy
-            .filter { $0 != node }
-            .forEach { $0.setWeight(parent.orientation, $0.getWeight(parent.orientation) - childDiff) }
-
-        node.setWeight(orientation, node.getWeight(orientation) + diff)
+        // Share the change equally. A sibling at its limit leaves its share to those with room.
+        let peers = sizes.indices.filter { $0 != index }.sorted { sizes[$0] - minimums[$0] < sizes[$1] - minimums[$1] }
+        var remaining = max(diff, minimums[index] - sizes[index])
+        var resized = sizes[index]
+        for (offset, i) in peers.enumerated() {
+            let share = min(remaining / CGFloat(peers.count - offset), sizes[i] - minimums[i])
+            parent.children[i].setWeight(orientation, sizes[i] - share)
+            resized += share
+            remaining -= share
+        }
+        node.setWeight(orientation, resized)
         return true
     }
 

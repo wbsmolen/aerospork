@@ -21,6 +21,8 @@ aerospork resize [-h|--help] [--window-id <window-id>] (smart|smart-opposite|wid
 
 For a tiled window, `resize` changes the size of the window, or of the nearest container around it, in a `tiles` layout with that orientation.
 The other children of the same container share the difference.
+Once a window reaches its minimum size, only the other windows with room to shrink can give up space.
+If two windows are both at their minimum width, widen their container before moving the divider between them.
 When no container around the window is a `tiles` layout with that orientation, for example in an `accordion` layout, the command fails.
 
 A floating window changes its own size. For it, `smart` changes the width and `smart-opposite` changes the height.

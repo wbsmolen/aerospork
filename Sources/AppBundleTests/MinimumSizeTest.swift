@@ -150,6 +150,73 @@ final class MinimumSizeTest: XCTestCase {
         assertEquals(currentlyManipulatedWithMouseWindowId, 2)
     }
 
+    func testResizeStartsAtTheVisibleSplitWhenTwoNestedWindowsAreAtTheirMinimum() async throws {
+        let screen = Rect(topLeftX: 0, topLeftY: 0, width: 2048, height: 1330)
+        let visible = Rect(topLeftX: 0, topLeftY: 44, width: 2048, height: 1286)
+        testMonitors = [MonitorImpl(monitorAppKitNsScreenScreensId: 1, name: "Test", rect: screen, visibleRect: visible)]
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        let left = LayoutTestWindow.new(id: 1, parent: root, adaptiveWeight: 1388)
+        let right = TilingContainer.newVTiles(parent: root, adaptiveWeight: 660, index: INDEX_BIND_LAST)
+        let top = LayoutTestWindow.new(id: 2, parent: right)
+        let row = TilingContainer.newHTiles(parent: right, adaptiveWeight: 1, index: INDEX_BIND_LAST)
+        let bottom = [LayoutTestWindow.new(id: 3, parent: row, adaptiveWeight: 1081), LayoutTestWindow.new(id: 4, parent: row)]
+        for window in bottom {
+            _ = window.noteRefusedSize(asked: CGSize(width: 330, height: 643), got: CGSize(width: 541, height: 643))
+        }
+        try await workspace.layoutWorkspace()
+        assertEquals(left.singleAppliedFrame().width, 966)
+        assertEquals(bottom.map { $0.singleAppliedFrame().width }, [541, 541])
+        assertEquals(try await parseCommand("resize --window-id 4 width +50").cmdOrDie.run(.defaultEnv, .emptyStdin).exitCode, 0)
+        assertEquals(bottom.map { $0.hWeight }, [541, 541])
+        check(left.focusWindow())
+
+        // A blocked step must not have to be undone before the first step back works.
+        for _ in 0 ..< 2 {
+            assertEquals(try await parseCommand("resize smart +50").cmdOrDie.run(.defaultEnv, .emptyStdin).exitCode, 0)
+        }
+        assertEquals(left.hWeight, 966)
+        assertEquals(try await parseCommand("resize smart -50").cmdOrDie.run(.defaultEnv, .emptyStdin).exitCode, 0)
+        try await workspace.layoutWorkspace()
+        assertEquals(left.appliedFrames.last?.width, 916)
+        assertEquals(top.appliedFrames.last?.width, 1132)
+        assertEquals(bottom.map { $0.appliedFrames.last?.width }, [566, 566])
+    }
+
+    func testResizingInsideAConstrainedColumnUsesItsActualWidthAndGaps() async throws {
+        config.gaps = Gaps(inner: .init(vertical: 0, horizontal: 10), outer: .zero)
+        let root = focus.workspace.rootTilingContainer
+        let left = LayoutTestWindow.new(id: 1, parent: root)
+        let column = TilingContainer.newVTiles(parent: root, adaptiveWeight: 1, index: INDEX_BIND_LAST)
+        let top = LayoutTestWindow.new(id: 2, parent: column)
+        _ = top.noteRefusedSize(asked: CGSize(width: 955, height: 540), got: CGSize(width: 1100, height: 540))
+        let row = TilingContainer.newHTiles(parent: column, adaptiveWeight: 1, index: INDEX_BIND_LAST)
+        let a = LayoutTestWindow.new(id: 3, parent: row)
+        let b = LayoutTestWindow.new(id: 4, parent: row)
+        try await focus.workspace.layoutWorkspace()
+        assertEquals(a.singleAppliedFrame().width, 545)
+
+        // Two commands can run in one binding without an intervening layout.
+        for _ in 0 ..< 2 {
+            assertEquals(try await parseCommand("resize --window-id 3 width +25").cmdOrDie.run(.defaultEnv, .emptyStdin).exitCode, 0)
+        }
+        try await focus.workspace.layoutWorkspace()
+        assertEquals(a.appliedFrames.last?.width, 595)
+        assertEquals(b.appliedFrames.last?.width, 495)
+        assertEquals(left.hWeight, 960) // an unedited ancestor retains its preferred proportions
+    }
+
+    func testOnlyTheRemainingSpaceIsTakenFromASiblingNearItsMinimum() async throws {
+        let root = focus.workspace.rootTilingContainer
+        root.changeOrientation(.v)
+        let windows = (1 ... 3).map { LayoutTestWindow.new(id: UInt32($0), parent: root) }
+        _ = windows[1].noteRefusedSize(asked: CGSize(width: 1920, height: 300), got: CGSize(width: 1920, height: 350))
+        try await focus.workspace.layoutWorkspace()
+
+        assertEquals(try await parseCommand("resize --window-id 1 height 420").cmdOrDie.run(.defaultEnv, .emptyStdin).exitCode, 0)
+        assertEquals(windows.map { $0.vWeight }, [420, 350, 310])
+    }
+
     func testDraggingBelowALearnedMinimumLowersIt() async throws {
         let workspace = focus.workspace
         let root = workspace.rootTilingContainer
