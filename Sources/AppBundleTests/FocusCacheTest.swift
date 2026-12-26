@@ -62,39 +62,46 @@ final class FocusCacheTest: XCTestCase {
         assertEquals(focus.windowOrNil?.windowId, other.windowId, additionalMsg: "focus stayed locked after the grace period")
     }
 
-    /// Switch A -> B -> an empty workspace, faster than B's app answers. The empty workspace has no window to
-    /// ask macOS for, so nothing is in flight when macOS agrees to the request for B, and that answer pulled
-    /// the user back to B. Cmd-tab to A must still leave the empty workspace.
+    /// The empty workspace sends no new request. A late answer for B must not undo the switch,
+    /// but cmd-tab to A must still work even though both windows are parked.
     func testALateAnswerToOurOwnRequestDoesNotUndoASwitchToAnEmptyWorkspace() {
         let a = TestWindow.new(id: 1, parent: Workspace.get(byName: "a").rootTilingContainer)
-        let b = TestWindow.new(id: 2, parent: Workspace.get(byName: "b").rootTilingContainer)
+        let b = TestWindow.new(id: 2, parent: Workspace.get(byName: "b").rootTilingContainer, app: .other)
         XCTAssertTrue(a.focusWindow())
         updateFocusCache(a)
 
         XCTAssertTrue(b.focusWindow())
+        a.isHiddenInCornerForTest = true
         expectNativeFocus(b.windowId)
         updateFocusCache(a) // still in flight
         XCTAssertTrue(Workspace.get(byName: "empty").focusWorkspace())
+        b.isHiddenInCornerForTest = true
         updateFocusCache(b) // macOS agrees, late
+        assertEquals(focus.workspace.name, "empty")
+        updateFocusCache(b) // the next refresh still names B
         assertEquals(focus.workspace.name, "empty")
 
         updateFocusCache(a)
         assertEquals(focus.workspace.name, "a")
+        XCTAssertTrue(focus.windowOrNil === a)
     }
 
     /// From an empty workspace, cmd-tab to an app whose window is on a hidden workspace goes to that window.
     /// Staying put would leave the keyboard in a window nobody can see.
     func testCmdTabFromAnEmptyWorkspaceGoesToTheWindow() {
         let a = TestWindow.new(id: 1, parent: Workspace.get(byName: "a").rootTilingContainer)
-        let b = TestWindow.new(id: 2, parent: Workspace.get(byName: "b").rootTilingContainer)
+        let b = TestWindow.new(id: 2, parent: Workspace.get(byName: "b").rootTilingContainer, app: .other)
         XCTAssertTrue(a.focusWindow())
+        b.isHiddenInCornerForTest = true
         updateFocusCache(a)
         XCTAssertTrue(Workspace.get(byName: "empty").focusWorkspace())
+        a.isHiddenInCornerForTest = true
         updateFocusCache(a) // macOS goes on naming the window we left
         assertEquals(focus.workspace.name, "empty")
 
         updateFocusCache(b)
         assertEquals(focus.workspace.name, "b")
+        XCTAssertTrue(focus.windowOrNil === b)
     }
 
     /// A window that macOS focuses at our request while it is still in a container outside every workspace, as
