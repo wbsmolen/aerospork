@@ -17,14 +17,19 @@ How to write this file. script/publish-release.sh reads the section of the versi
 
 ## Unreleased
 
+## 1.7.7 (2026-12-26)
+
+You can now make room for a wider window even when its neighbors have reached their minimum width.
+
 ### Changed
 
-- Dragging a divider past a pair of windows at their minimum width can now stack them on release when the column holds windows of the same app and has room for them.
+- If a row blocks a divider, dragging past the limit can stack the windows when you release the mouse. The column must hold windows of one app and have room for the stack.
 
 ### Fixed
 
 - Dragging a divider back to its starting point cancels the resize.
 - Resize shortcuts and the `resize` command start from the visible split. When a window reaches its minimum size, reversing direction moves the divider on the first step.
+- Resizing tiles inside an accordion accounts for its padding.
 
 ## 1.7.6 (2026-12-26)
 
