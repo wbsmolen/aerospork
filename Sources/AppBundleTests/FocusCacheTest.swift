@@ -62,6 +62,65 @@ final class FocusCacheTest: XCTestCase {
         assertEquals(focus.windowOrNil?.windowId, other.windowId, additionalMsg: "focus stayed locked after the grace period")
     }
 
+    /// No refresh between a dropped request and cmd-tab to its target, well past the deadline.
+    func testAnExpiredRequestDoesNotConsumeCmdTabToItsTarget() {
+        let a = TestWindow.new(id: 1, parent: focus.workspace.rootTilingContainer)
+        let b = TestWindow.new(id: 2, parent: Workspace.get(byName: "b").rootTilingContainer, app: .other)
+        updateFocusCache(a)
+        XCTAssertTrue(b.focusWindow())
+        expectNativeFocus(b.windowId, deadline: .distantPast)
+        XCTAssertTrue(Workspace.get(byName: "empty").focusWorkspace())
+        b.isHiddenInCornerForTest = true
+
+        updateFocusCache(b)
+        XCTAssertTrue(focus.windowOrNil === b)
+    }
+
+    /// The front app keeps its key window but briefly reports no focused window, including on the
+    /// read just before the switch. Its next answer must not bring the parked window back (#102).
+    func testSameAppReportingNoWindowAcrossASwitchDoesNotUndoIt() async throws {
+        let a = TestWindow.new(id: 1, parent: focus.workspace.rootTilingContainer)
+        let empty = Workspace.get(byName: "empty")
+        appForTests = TestApp.shared
+        defer { appForTests = nil }
+        TestApp.shared.focusedWindow = a
+        try await syncFocusFromMacOs()
+
+        TestApp.shared.focusedWindow = nil
+        try await syncFocusFromMacOs()
+        XCTAssertTrue(empty.focusWorkspace())
+        a.isHiddenInCornerForTest = true
+        try await syncFocusFromMacOs()
+        TestApp.shared.focusedWindow = a
+        try await syncFocusFromMacOs()
+        XCTAssertTrue(focus.workspace === empty)
+
+        // Switching via a different app with no windows must still let cmd-tab return to A.
+        appForTests = TestApp.other
+        try await syncFocusFromMacOs()
+        appForTests = TestApp.shared
+        try await syncFocusFromMacOs()
+        XCTAssertTrue(focus.windowOrNil === a)
+    }
+
+    func testReturningFromAnUnregisteredWindowOfTheSameAppFollowsFocus() async throws {
+        let a = TestWindow.new(id: 1, parent: focus.workspace.rootTilingContainer)
+        appForTests = TestApp.shared
+        defer {
+            TestApp.shared.focusedWindowIsUnregistered = false
+            appForTests = nil
+        }
+        TestApp.shared.focusedWindow = a
+        try await syncFocusFromMacOs()
+        XCTAssertTrue(Workspace.get(byName: "empty").focusWorkspace())
+        a.isHiddenInCornerForTest = true
+        TestApp.shared.focusedWindowIsUnregistered = true
+        try await syncFocusFromMacOs()
+        TestApp.shared.focusedWindowIsUnregistered = false
+        try await syncFocusFromMacOs()
+        XCTAssertTrue(focus.windowOrNil === a)
+    }
+
     /// The empty workspace sends no new request. A late answer for B must not undo the switch,
     /// but cmd-tab to A must still work even though both windows are parked.
     func testALateAnswerToOurOwnRequestDoesNotUndoASwitchToAnEmptyWorkspace() {
