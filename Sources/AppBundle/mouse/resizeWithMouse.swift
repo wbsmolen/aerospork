@@ -3,6 +3,7 @@ import Common
 
 @MainActor
 private var resizeWithMouseTask: Task<(), any Error>? = nil
+private let resizeThreshold: CGFloat = 5
 
 func resizedObs(_ obs: AXObserver, ax: AXUIElement, notif: CFString, data: UnsafeMutableRawPointer?) {
     let notif = notif as String
@@ -31,12 +32,68 @@ func shouldResetMouseManipulation(flag: Bool, buttonDown: Bool) -> Bool { flag &
 
 @MainActor
 func resetManipulatedWithMouseIfPossible() async throws {
-    if currentlyManipulatedWithMouseWindowId != nil {
-        currentlyManipulatedWithMouseWindowId = nil
-        for workspace in Workspace.all {
-            workspace.resetResizeWeightBeforeResizeRecursive()
-        }
+    if finishMouseManipulation() {
         runRefreshSession(.resetManipulatedWithMouse, screenIsDefinitelyUnlocked: true, optimisticallyPreLayoutWorkspaces: true)
+    }
+}
+
+@MainActor
+func finishMouseManipulation() -> Bool {
+    guard let id = currentlyManipulatedWithMouseWindowId else { return false }
+    if let window = Window.get(byId: id), window.lastAppliedLayoutPhysicalRect != nil, let workspace = window.nodeWorkspace {
+        for node in window.parentsWithSelf where node.weightBeforeResizeWithMouse != nil {
+            guard let split = node.parent as? TilingContainer, split.layout == .tiles else { continue }
+            let (sizes, minimums) = split.splitForResize(in: workspace)
+            let axis = split.orientation
+            if split.children.count == 2,
+               let (blocked, _) = zip(split.children, minimums).first(where: { $1 - $0.getWeight(axis) > resizeThreshold }),
+               let column = blocked as? TilingContainer, column.stackIfItFits(across: axis, in: workspace) { continue }
+
+            // An impossible size must not reappear when a neighbour closes.
+            for (child, size) in zip(split.children, sizes) {
+                child.setWeight(axis, size)
+            }
+        }
+    }
+    currentlyManipulatedWithMouseWindowId = nil
+    for workspace in Workspace.all {
+        workspace.resetResizeWeightBeforeResizeRecursive()
+    }
+    return true
+}
+
+extension TilingContainer {
+    /// Replace just the obstructing row. A tile this app already fits in is evidence for its
+    /// siblings, whose minimums are unknown until they refuse a resize.
+    @MainActor
+    fileprivate func stackIfItFits(across axis: Orientation, in workspace: Workspace) -> Bool {
+        let requested = getWeight(axis)
+        guard let before = weightBeforeResizeWithMouse, before - requested > resizeThreshold,
+              layout == .tiles, orientation != axis, awayWindows.isEmpty,
+              let rect = lastAppliedLayoutPhysicalRect,
+              let row = children.filterIsInstance(of: TilingContainer.self).singleOrNil(),
+              row.layout == .tiles, row.orientation == axis, row.awayWindows.isEmpty,
+              row.children.count > 1, row.children.allSatisfy({ $0 is Window }) else { return false }
+        let windows = allLeafWindowsRecursive
+        guard let first = windows.first else { return false }
+        let gaps = ResolvedGaps(gaps: config.gaps, monitor: workspace.workspaceMonitor).inner
+        let across = requested - gaps.get(axis).toDouble() / 2
+        let along = rect.getDimension(orientation) / CGFloat(windows.count) - gaps.get(orientation).toDouble()
+        let tile = axis == .h ? CGSize(width: across, height: along) : CGSize(width: along, height: across)
+        func fits(_ size: CGSize) -> Bool { size.width <= tile.width && size.height <= tile.height }
+        guard windows.allSatisfy({ $0.app === first.app && !$0.isFullscreen && fits($0.observedMinSize ?? .zero) }),
+              windows.contains(where: { $0.lastAppliedLayoutPhysicalRect.map { fits($0.size) } == true }) else { return false }
+
+        let recent = workspace.mostRecentWindowRecursive
+        let recentInColumn = mostRecentWindowRecursive
+        let index = row.unbindFromParent().index
+        for (offset, child) in row.children.enumerated() {
+            child.bind(to: self, adaptiveWeight: 1, index: index + offset)
+        }
+        for window in windows { window.setWeight(orientation, 1) }
+        recentInColumn?.markAsMostRecentChild()
+        recent?.markAsMostRecentChild()
+        return true
     }
 }
 
@@ -63,7 +120,10 @@ func resizeWithMouse(_ window: Window) async throws {
                 (rect.maxX - lastAppliedLayoutRect.maxX, rParent, rOwnIndex.map { $0 + 1 }, rParent?.children.count), // Horizontal, to the right of the window
             ]
             for (diff, parent, startIndex, pastTheEndIndex) in table {
-                if let parent, let startIndex, let pastTheEndIndex, pastTheEndIndex - startIndex > 0 && abs(diff) > 5 { // 5 pixels should be enough to fight with accumulated floating precision error
+                if let parent, let startIndex, let pastTheEndIndex, pastTheEndIndex > startIndex {
+                    let siblings = parent.children[startIndex ..< pastTheEndIndex]
+                    // Once an edge moved, follow it all the way back to its starting position.
+                    guard abs(diff) > resizeThreshold || siblings.contains(where: { $0.weightBeforeResizeWithMouse != nil }) else { continue }
                     let siblingDiff = diff.div(pastTheEndIndex - startIndex).orDie()
                     let orientation = parent.orientation
 
@@ -74,7 +134,7 @@ func resizeWithMouse(_ window: Window) async throws {
                             return parent?.orientation == orientation && parent?.layout == .tiles
                         }
                         .forEach { $0.setWeight(orientation, $0.getWeightBeforeResize(orientation) + diff) }
-                    for sibling in parent.children[startIndex ..< pastTheEndIndex] {
+                    for sibling in siblings {
                         sibling.setWeight(orientation, sibling.getWeightBeforeResize(orientation) - siblingDiff)
                     }
                 }
