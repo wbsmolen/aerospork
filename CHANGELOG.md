@@ -17,8 +17,13 @@ How to write this file. script/publish-release.sh reads the section of the versi
 
 ## Unreleased
 
+### Changed
+
+- Dragging a divider past a pair of windows at their minimum width can now stack them on release when the column holds windows of the same app and has room for them.
+
 ### Fixed
 
+- Dragging a divider back to its starting point cancels the resize.
 - Resize shortcuts and the `resize` command start from the visible split. When a window reaches its minimum size, reversing direction moves the divider on the first step.
 
 ## 1.7.6 (2026-12-26)
