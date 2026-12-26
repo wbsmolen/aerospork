@@ -87,7 +87,7 @@ enum ScratchpadFocus: Equatable {
 
 /// The data should flow (from nativeFocused to focused) and
 ///                      (from nativeFocused to lastKnownNativeFocusedWindowId)
-@MainActor func updateFocusCache(_ nativeFocused: Window?) {
+@MainActor func updateFocusCache(_ nativeFocused: Window?, reportingApp: (any AbstractApp)? = nil) {
     // A focus request we issued is still in flight. `MacApp.nativeFocus` raises the target window
     // and then calls `nsApp.activate`, both asynchronously on the app's thread; `runSession` starts
     // another refresh immediately afterwards. In that window an app can report a DIFFERENT window
@@ -100,18 +100,17 @@ enum ScratchpadFocus: Equatable {
     // reproducible when the source and target workspaces share an app, which is why it read as
     // intermittent.
     if let pending = pendingNativeFocus {
-        if nativeFocused?.windowId == pending.windowId {
-            pendingNativeFocus = nil // macOS agreed; resume trusting it
-            // Our own request, not macOS changing its mind. The user may have gone on to an empty workspace,
-            // which asks macOS for nothing, and adopting the late answer pulled them back. Not for a window
-            // that can't take focus yet: see the adopt below, whose retry this would spend.
+        if Date() < pending.deadline {
+            guard nativeFocused?.windowId == pending.windowId else { return }
+            // Our own request can arrive after a switch to an empty workspace. Leave unminimizing windows for retry.
             if nativeFocused?.visualWorkspace != nil { lastKnownNativeFocusedWindowId = pending.windowId }
-        } else if Date() < pending.deadline {
-            return // still in flight -- do not adopt, and do not record it as last known either
-        } else {
-            pendingNativeFocus = nil // gave up waiting; macOS wins
         }
+        pendingNativeFocus = nil
     }
+    // A brief gap in the same app's answer, just before or after parking, must not turn its old window into a new activation.
+    if nativeFocused == nil, let reportingApp, let id = lastKnownNativeFocusedWindowId,
+       let previous = Window.get(byId: id), previous.app === reportingApp,
+       id == focusedWindowId || (previous.isHiddenInCorner && focus.windowOrNil == nil) { return }
     // Two reasons to adopt, not one. The original test -- "macOS is reporting a different window
     // than last time" -- cannot fix a model that drifted while macOS's answer stayed put, and the
     // model does drift: `focus` is derived from the MRU, and any rebind moves it. `runSession` then
@@ -151,8 +150,7 @@ enum ScratchpadFocus: Equatable {
         // `macOsChangedItsMind` on an adopt that could not happen, so the retry never came. The
         // window ended up rebound to its own workspace, hidden in the corner by `layoutWorkspaces`
         // if that workspace was invisible, and still holding the keyboard -- with nothing left that
-        // could reconcile the two. `!= false` keeps the nil case, "macOS reports no focused window",
-        // recording exactly as before.
+        // could reconcile the two. `!= false` also clears the ID when another app has no focused window.
         if nativeFocused?.focusWindow() != false {
             lastKnownNativeFocusedWindowId = nativeFocused?.windowId
         }

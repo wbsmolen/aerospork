@@ -17,6 +17,15 @@ How to write this file. script/publish-release.sh reads the section of the versi
 
 ## Unreleased
 
+## 1.7.6 (2026-12-26)
+
+Switching to an empty workspace is more reliable when an app takes time to report which window has focus.
+
+### Fixed
+
+- An empty workspace stays selected when the app you left briefly reports no focused window and then names the same window again (#102).
+- Cmd-Tab can return to a window even if an earlier request to focus it expired without an answer.
+
 ## 1.7.5 (2026-12-25)
 
 Closing a window from the keyboard can no longer hit one behind the window that you type in, and a crash when an app quits is fixed.

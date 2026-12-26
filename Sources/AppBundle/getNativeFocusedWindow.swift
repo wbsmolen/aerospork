@@ -86,7 +86,7 @@ func syncFocusFromMacOs() async throws {
         case .show: try await nativeFocused?.showFromScratchpad(on: focus.workspace) // then the adopt below can focus it
         case .focusBack(let window): window.nativeFocus()
     }
-    updateFocusCache(nativeFocused)
+    updateFocusCache(nativeFocused, reportingApp: nativeFocusIsUnregistered ? nil : app)
     keyboardIsElsewhere = nativeFocusIsUnregistered || nativeFocused?.parent is MacosPopupWindowsContainer
     debugLog("FOCUS: native \(nativeFocused?.windowId ?? 0), model \(focusedWindowId ?? 0)")
 }
