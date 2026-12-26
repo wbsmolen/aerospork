@@ -193,9 +193,16 @@ extension TilingContainer {
         var size = context.monitor.visibleRectPaddedByOuterGaps.getDimension(orientation)
         for child in parentsWithSelf.reversed() {
             guard let parent = child.parent as? TilingContainer, parent.orientation == orientation,
-                  parent.layout == .tiles, let index = child.ownIndex else { continue }
-            let split = parent.tileSizes(size, gap: gap)
-            size = split.sizes[index] - split.gaps[index]
+                  let index = child.ownIndex else { continue }
+            switch parent.layout {
+                case .tiles:
+                    let split = parent.tileSizes(size, gap: gap)
+                    size = split.sizes[index] - split.gaps[index]
+                case .accordion:
+                    guard let mruIndex = parent.mostRecentChild?.ownIndex else { continue }
+                    let (leading, trailing) = parent.accordionInsets(at: index, mruIndex: mruIndex)
+                    size -= leading + trailing
+            }
         }
         let split = tileSizes(size, gap: gap)
         let minimums = split.minimums.map { max(1, $0) }
@@ -274,6 +281,20 @@ extension TilingContainer {
     }
 
     @MainActor
+    private func accordionInsets(at index: Int, mruIndex: Int) -> (CGFloat, CGFloat) {
+        let padding = CGFloat(config.accordionPadding)
+        // The MRU child's neighbours take precedence even when they are first or last.
+        return switch index {
+            case 0 where children.count == 1: (0, 0)
+            case mruIndex - 1:                (0, 2 * padding)
+            case mruIndex + 1:                (2 * padding, 0)
+            case 0:                           (0, padding)
+            case children.indices.last:       (padding, 0)
+            default:                          (padding, padding)
+        }
+    }
+
+    @MainActor
     fileprivate func layoutAccordion(_ point: CGPoint, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
         guard let mruIndex: Int = mostRecentChild?.ownIndex else { return }
         // Inner gaps are deliberately ignored in accordion. Accordion children all occupy (nearly)
@@ -281,20 +302,8 @@ extension TilingContainer {
         // for a gap to live in -- the only meaningful separation is `accordion-padding`. The gap a
         // user perceives *around* an accordion group is applied by its parent tiles container.
         // Pinned by LayoutRecursiveTest.testAccordionIgnoresInnerGaps.
-        let padding = CGFloat(config.accordionPadding)
         for (index, child) in children.enumerated() {
-            // Case order matters. The MRU child's neighbours must be matched before the generic
-            // first/last cases: when the MRU neighbour happens to also be the last (or first) child,
-            // the generic case used to win and the neighbour's far edge landed exactly on the MRU
-            // child's edge instead of `padding` inside it.
-            let (lPadding, rPadding): (CGFloat, CGFloat) = switch index {
-                case 0 where children.count == 1: (0, 0)
-                case mruIndex - 1:                (0, 2 * padding)
-                case mruIndex + 1:                (2 * padding, 0)
-                case 0:                           (0, padding)
-                case children.indices.last:       (padding, 0)
-                default:                          (padding, padding)
-            }
+            let (lPadding, rPadding) = accordionInsets(at: index, mruIndex: mruIndex)
             switch orientation {
                 case .h:
                     try await child.layoutRecursive(

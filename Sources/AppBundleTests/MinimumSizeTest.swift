@@ -315,6 +315,23 @@ final class MinimumSizeTest: XCTestCase {
         assertEquals(top.appliedFrames.last?.height, 700)
     }
 
+    func testResizeInsideAnAccordionUsesOnlyTheSpaceInsideItsPadding() async throws {
+        config.accordionPadding = 30
+        let root = focus.workspace.rootTilingContainer
+        root.layout = .accordion
+        LayoutTestWindow.new(id: 1, parent: root)
+        let row = TilingContainer.newHTiles(parent: root, adaptiveWeight: 1, index: INDEX_BIND_LAST)
+        let left = LayoutTestWindow.new(id: 2, parent: row)
+        let right = LayoutTestWindow.new(id: 3, parent: row)
+        right.observedMinSize = CGSize(width: 1000, height: 0)
+        try await focus.workspace.layoutWorkspace()
+        assertEquals(left.singleAppliedFrame().width, 890)
+
+        assertEquals(try await parseCommand("resize --window-id 2 width -50").cmdOrDie.run(.defaultEnv, .emptyStdin).exitCode, 0)
+        try await focus.workspace.layoutWorkspace()
+        assertEquals(left.appliedFrames.last?.width, 840)
+    }
+
     func testResizingInsideAConstrainedColumnUsesItsActualWidthAndGaps() async throws {
         config.gaps = Gaps(inner: .init(vertical: 0, horizontal: 10), outer: .zero)
         let root = focus.workspace.rootTilingContainer
