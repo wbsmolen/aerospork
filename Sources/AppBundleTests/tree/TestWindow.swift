@@ -31,7 +31,8 @@ final class TestWindow: Window, CustomStringConvertible {
         unbindFromParent()
     }
 
-    override var isHiddenInCorner: Bool { false }
+    var isHiddenInCornerForTest = false
+    override var isHiddenInCorner: Bool { isHiddenInCornerForTest }
 
     /// How many times the title was asked for: on a real window each is an AX round trip.
     @MainActor private(set) var titleReads = 0
