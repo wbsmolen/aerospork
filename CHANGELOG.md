@@ -19,6 +19,7 @@ How to write this file. script/publish-release.sh reads the section of the versi
 
 ### Fixed
 
+- Releasing a divider quickly keeps the window’s final size, even when the app reports it after you let go.
 - Tiles that divide the screen unevenly now share the same rounded edge, avoiding one-point overlaps and gaps.
 - Opening a window in a crowded row can stack two adjacent windows of the same app to prevent overlap.
 - Dragging a divider past the minimum widths of neighboring windows can now stack them even when they started side by side.

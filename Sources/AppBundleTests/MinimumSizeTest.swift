@@ -156,6 +156,64 @@ final class MinimumSizeTest: XCTestCase {
         testMonitors = [MonitorImpl(monitorAppKitNsScreenScreensId: 1, name: "Test", rect: screen, visibleRect: visible)]
     }
 
+    func testMouseUpUsesTheFinalFrameEvenWhenTheLastResizeArrivesLate() async throws {
+        useLaptopScreen()
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        let left = LayoutTestWindow.new(id: 1, parent: root, adaptiveWeight: 1132, app: .other)
+        let right = LayoutTestWindow.new(id: 2, parent: root, adaptiveWeight: 916)
+        try await workspace.layoutWorkspace()
+        left.axRect = Rect(topLeftX: 0, topLeftY: 44, width: 1204, height: 1286)
+        try await resizeWithMouse(left)
+        try await workspace.layoutWorkspace()
+
+        // T3 is at 1216 when released. Its last notification while pressed said 1204.
+        left.axRect.width = 1216
+        try await resetManipulatedWithMouseIfPossible()
+        try await workspace.layoutWorkspace()
+        assertEquals(left.appliedFrames.last?.width, 1216)
+        assertEquals(right.appliedFrames.last, CGRect(x: 1216, y: 44, width: 832, height: 1286))
+        XCTAssertNil(currentlyManipulatedWithMouseWindowId)
+    }
+
+    func testQuickDragCanFinishBeforeAnyResizeNotification() async throws {
+        useLaptopScreen()
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        let left = LayoutTestWindow.new(id: 1, parent: root, adaptiveWeight: 1132, app: .other)
+        let right = LayoutTestWindow.new(id: 2, parent: root, adaptiveWeight: 916)
+        check(left.focusWindow())
+        try await workspace.layoutWorkspace()
+
+        let edge = CGPoint(x: 1131, y: 610)
+        let end = CGPoint(x: 1227, y: 610)
+        noteReleasedEdge(2, from: edge, to: end)
+        noteReleasedEdge(1, from: CGPoint(x: 800, y: 610), to: end)
+        noteReleasedEdge(1, from: edge, to: edge)
+        XCTAssertNil(currentlyManipulatedWithMouseWindowId)
+        left.axRect = Rect(topLeftX: 0, topLeftY: 44, width: 1180, height: 1286)
+        noteReleasedEdge(1, from: edge, to: end)
+        try await resetManipulatedWithMouseIfPossible()
+        try await workspace.layoutWorkspace()
+        assertEquals(left.appliedFrames.last?.width, 1180)
+        assertEquals(right.appliedFrames.last, CGRect(x: 1180, y: 44, width: 868, height: 1286))
+        XCTAssertNil(currentlyManipulatedWithMouseWindowId)
+    }
+
+    func testQuickMoveNearTheEdgeDoesNotResizeTheSplit() async throws {
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        let left = LayoutTestWindow.new(id: 1, parent: root)
+        let right = LayoutTestWindow.new(id: 2, parent: root)
+        check(left.focusWindow())
+        try await workspace.layoutWorkspace()
+        left.axRect = Rect(topLeftX: 60, topLeftY: 0, width: 960, height: 1080)
+        noteReleasedEdge(1, from: CGPoint(x: 958, y: 10), to: CGPoint(x: 1018, y: 10))
+        try await resetManipulatedWithMouseIfPossible()
+        assertEquals(left.hWeight, 960)
+        assertEquals(right.hWeight, 960)
+    }
+
     func testOpeningFourWindowsThatCannotFitSideBySide() async throws {
         useLaptopScreen()
         let workspace = focus.workspace
