@@ -24,6 +24,11 @@ extension Workspace {
     }
 }
 
+// Round half points toward increasing coordinates, even on left/upper displays and after tiny weight rescaling errors.
+private func tileEdge(_ value: CGFloat) -> CGFloat {
+    (value + 1e-9).rounded()
+}
+
 extension TreeNode {
     @MainActor
     fileprivate func layoutRecursive(_ point: CGPoint, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
@@ -49,10 +54,14 @@ extension TreeNode {
                         lastAppliedLayoutPhysicalRect = nil
                         window.layoutFullscreen(context)
                     } else {
-                        lastAppliedLayoutPhysicalRect = physicalRect
-                        let tile = CGSize(width: width, height: height)
-                        let size = window.observedMinSize.map { CGSize(width: max(width, $0.width), height: max(height, $0.height)) } ?? tile
-                        window.setAxFrame(size == tile ? point : keptInside(context.monitor.visibleRect, point, size), size)
+                        // AX rounds origins and sizes separately. Round the shared edges first so three
+                        // equal shares of 1286 points occupy 429 + 428 + 429, while weights stay precise.
+                        let origin = CGPoint(x: tileEdge(point.x), y: tileEdge(point.y))
+                        let tile = CGSize(width: max(1, tileEdge(physicalRect.maxX) - origin.x),
+                                          height: max(1, tileEdge(physicalRect.maxY) - origin.y))
+                        lastAppliedLayoutPhysicalRect = Rect(topLeftX: origin.x, topLeftY: origin.y, width: tile.width, height: tile.height)
+                        let size = window.observedMinSize.map { CGSize(width: max(tile.width, $0.width), height: max(tile.height, $0.height)) } ?? tile
+                        window.setAxFrame(size == tile ? origin : keptInside(context.monitor.visibleRect, origin, size), size)
                     }
                 }
             case .tilingContainer(let container):
@@ -224,8 +233,7 @@ extension TilingContainer {
         // TRADEOFF: still a write-back from what is a render pass, but a harmless one -- it lands on
         // the same weights it just computed, so it converges in one pass and repeated layouts of an
         // unchanged tree agree to ~1 ULP (`Σ w * size / sum` doesn't re-sum to `size` exactly in
-        // binary floating point, so frames wobble in their last bits forever;
-        // LayoutRecursiveTest.testLayoutIsIdempotent allows a millipixel). Storing weights as
+        // binary floating point, so tileEdge handles the noise at half points). Storing weights as
         // fractions of the parent would drop the write entirely, but it buys nothing a user can see:
         // `resize`, mouse-resize and balance-sizes are all denominated in points and would each need
         // the parent's point size to convert. Do it only if the write-back itself starts costing.
@@ -261,7 +269,14 @@ extension TilingContainer {
         lastLaidOutChildren = members
         let size = orientation == .h ? width : height
         let rawGap = context.resolvedGaps.inner.get(orientation).toDouble()
-        let (sizes, gaps, _) = tileSizes(size, gap: rawGap)
+        var split = tileSizes(size, gap: rawGap)
+        let excess = split.minimums.reduce(0, +) - size
+        if excess > 0, children.count > 2, currentlyManipulatedWithMouseWindowId == nil,
+           stackCrowdedPairs(toFree: excess, in: context)
+        {
+            split = tileSizes(size, gap: rawGap)
+        }
+        let (sizes, gaps, _) = split
         for (i, child) in children.enumerated() {
             try await child.layoutRecursive(
                 i == 0 ? point : point.addingOffset(orientation, rawGap / 2),
@@ -278,6 +293,88 @@ extension TilingContainer {
             virtualPoint = virtualPoint.addingOffset(orientation, sizes[i])
             point = point.addingOffset(orientation, sizes[i])
         }
+    }
+
+    /// Plan disjoint pairs before changing the tree. A partial rearrangement would still leave overlapping windows.
+    @MainActor
+    private func stackCrowdedPairs(toFree excess: CGFloat, in context: LayoutContext) -> Bool {
+        let gaps = context.resolvedGaps.inner
+        let gap = gaps.get(orientation).toDouble()
+        // Each prefix can keep its last tile or pair it with the preceding one.
+        var plan = Array(repeating: (saved: CGFloat.zero, gain: CGFloat.zero), count: children.count + 1)
+        var single: Int?
+        for i in 1 ..< children.count {
+            plan[i + 1].saved = plan[i].saved
+            guard let first = children[i - 1] as? Window, let second = children[i] as? Window else { continue }
+            let smaller = min(first.minimumSize(orientation, innerGap: 0), second.minimumSize(orientation, innerGap: 0))
+            guard smaller > 0, canStack(children[i - 1 ... i], within: .infinity, gaps: gaps) else { continue }
+            let gain = smaller + gap
+            if gain >= excess { single = i }
+            let saved = plan[i - 1].saved + gain
+            if saved >= plan[i].saved { plan[i + 1] = (saved, gain) }
+        }
+        if let single {
+            stack(children[single - 1 ... single], in: context.workspace)
+            return true
+        }
+        var count = children.count
+        guard plan[count].saved >= excess else { return false }
+        var remaining = excess
+        // Apply right to left so the remaining indices still refer to the original windows.
+        while count >= 2, remaining > 0 {
+            if plan[count].gain > 0 {
+                remaining -= plan[count].gain
+                stack(children[count - 2 ..< count], in: context.workspace)
+                count -= 2
+            } else {
+                count -= 1
+            }
+        }
+        return true
+    }
+
+    /// Keep the order and combined share of adjacent tiles. A previous stack can join a
+    /// blocked drag, but never flatten an accordion, a deeper split or a reserved slot.
+    @MainActor
+    func stackSiblings(_ siblings: ArraySlice<TreeNode>, within available: CGFloat, gaps: ResolvedGaps.Inner, in workspace: Workspace) -> Bool {
+        guard canStack(siblings, within: available, gaps: gaps) else { return false }
+        stack(siblings, in: workspace)
+        return true
+    }
+
+    @MainActor
+    private func canStack(_ siblings: ArraySlice<TreeNode>, within available: CGFloat, gaps: ResolvedGaps.Inner) -> Bool {
+        guard siblings.count >= 2, let rect = lastAppliedLayoutPhysicalRect else { return false }
+        let across = orientation.opposite
+        for case let column as TilingContainer in siblings {
+            guard column.layout == .tiles, column.orientation == across, column.awayWindows.isEmpty,
+                  column.children.allSatisfy({ $0 is Window }) else { return false }
+        }
+        let windows = siblings.flatMap(\.allLeafWindowsRecursive)
+        let space = rect.getDimension(across) - CGFloat(windows.count - 1) * gaps.get(across).toDouble()
+        guard let first = windows.first,
+              windows.allSatisfy({ $0.app === first.app && !$0.isFullscreen && $0.minimumSize(orientation, innerGap: 0) <= available }),
+              windows.reduce(0, { $0 + max(1, $1.minimumSize(across, innerGap: 0)) }) <= space else { return false }
+        if !awayWindows.isEmpty {
+            let sequence = sequenceIncludingAway()
+            guard let start = sequence.firstIndex(where: { $0.node === siblings.first }),
+                  sequence[start ..< start + siblings.count].allSatisfy({ $0.node != nil }) else { return false }
+        }
+        return true
+    }
+
+    @MainActor
+    private func stack(_ siblings: ArraySlice<TreeNode>, in workspace: Workspace) {
+        let windows = siblings.flatMap(\.allLeafWindowsRecursive)
+        let recent = workspace.mostRecentWindowRecursive
+        let recentInStack = mostRecentWindowRecursive(where: windows.contains)
+        let weight = siblings.reduce(0) { $0 + $1.getWeight(orientation) }
+        let stack = TilingContainer(parent: self, adaptiveWeight: weight, orientation.opposite, .tiles, index: siblings.startIndex)
+        for window in windows { window.bind(to: stack, adaptiveWeight: 1, index: INDEX_BIND_LAST) }
+        for case let column as TilingContainer in siblings { column.unbindFromParent() }
+        lastLaidOutChildren = nil // The same windows still enforce the minimums we just used.
+        recentInStack?.markAsMostRecentChild()
+        recent?.markAsMostRecentChild()
     }
 
     @MainActor

@@ -150,10 +150,205 @@ final class MinimumSizeTest: XCTestCase {
         assertEquals(currentlyManipulatedWithMouseWindowId, 2)
     }
 
-    private func constrainedColumn() async throws -> (LayoutTestWindow, LayoutTestWindow, [LayoutTestWindow]) {
+    private func useLaptopScreen() {
         let screen = Rect(topLeftX: 0, topLeftY: 0, width: 2048, height: 1330)
         let visible = Rect(topLeftX: 0, topLeftY: 44, width: 2048, height: 1286)
         testMonitors = [MonitorImpl(monitorAppKitNsScreenScreensId: 1, name: "Test", rect: screen, visibleRect: visible)]
+    }
+
+    func testMouseUpUsesTheFinalFrameEvenWhenTheLastResizeArrivesLate() async throws {
+        useLaptopScreen()
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        let left = LayoutTestWindow.new(id: 1, parent: root, adaptiveWeight: 1132, app: .other)
+        let right = LayoutTestWindow.new(id: 2, parent: root, adaptiveWeight: 916)
+        try await workspace.layoutWorkspace()
+        left.axRect = Rect(topLeftX: 0, topLeftY: 44, width: 1204, height: 1286)
+        try await resizeWithMouse(left)
+        try await workspace.layoutWorkspace()
+
+        // T3 is at 1216 when released. Its last notification while pressed said 1204.
+        left.axRect.width = 1216
+        try await resetManipulatedWithMouseIfPossible()
+        try await workspace.layoutWorkspace()
+        assertEquals(left.appliedFrames.last?.width, 1216)
+        assertEquals(right.appliedFrames.last, CGRect(x: 1216, y: 44, width: 832, height: 1286))
+        XCTAssertNil(currentlyManipulatedWithMouseWindowId)
+    }
+
+    func testQuickDragCanFinishBeforeAnyResizeNotification() async throws {
+        useLaptopScreen()
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        let left = LayoutTestWindow.new(id: 1, parent: root, adaptiveWeight: 1132, app: .other)
+        let right = LayoutTestWindow.new(id: 2, parent: root, adaptiveWeight: 916)
+        check(left.focusWindow())
+        try await workspace.layoutWorkspace()
+
+        let edge = CGPoint(x: 1131, y: 610)
+        let end = CGPoint(x: 1227, y: 610)
+        noteReleasedEdge(2, from: edge, to: end)
+        noteReleasedEdge(1, from: CGPoint(x: 800, y: 610), to: end)
+        noteReleasedEdge(1, from: edge, to: edge)
+        XCTAssertNil(currentlyManipulatedWithMouseWindowId)
+        left.axRect = Rect(topLeftX: 0, topLeftY: 44, width: 1180, height: 1286)
+        noteReleasedEdge(1, from: edge, to: end)
+        try await resetManipulatedWithMouseIfPossible()
+        try await workspace.layoutWorkspace()
+        assertEquals(left.appliedFrames.last?.width, 1180)
+        assertEquals(right.appliedFrames.last, CGRect(x: 1180, y: 44, width: 868, height: 1286))
+        XCTAssertNil(currentlyManipulatedWithMouseWindowId)
+    }
+
+    func testQuickMoveNearTheEdgeDoesNotResizeTheSplit() async throws {
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        let left = LayoutTestWindow.new(id: 1, parent: root)
+        let right = LayoutTestWindow.new(id: 2, parent: root)
+        check(left.focusWindow())
+        try await workspace.layoutWorkspace()
+        left.axRect = Rect(topLeftX: 60, topLeftY: 0, width: 960, height: 1080)
+        noteReleasedEdge(1, from: CGPoint(x: 958, y: 10), to: CGPoint(x: 1018, y: 10))
+        try await resetManipulatedWithMouseIfPossible()
+        assertEquals(left.hWeight, 960)
+        assertEquals(right.hWeight, 960)
+    }
+
+    func testOpeningFourWindowsThatCannotFitSideBySide() async throws {
+        useLaptopScreen()
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        let windows = (1 ... 4).map { LayoutTestWindow.new(id: UInt32($0), parent: root, app: $0 == 1 ? .other : .shared) }
+        let away = AwayWindow(id: 5, share: 0.2, after: [1])
+        root.awayWindows = [away]
+        check(windows[0].focusWindow())
+        try await workspace.layoutWorkspace()
+        for window in windows {
+            _ = window.noteRefusedSize(asked: CGSize(width: 512, height: 1286), got: CGSize(width: 541, height: 1286))
+        }
+        try await workspace.layoutWorkspace()
+        try await workspace.layoutWorkspace()
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2), .v_tiles([.window(3), .window(4)])]))
+        assertEquals(root.awayWindows, [away])
+        assertEquals(workspace.mostRecentWindowRecursive, windows[0])
+        let frames = try windows.map { try XCTUnwrap($0.appliedFrames.last) }
+        for (i, frame) in frames.enumerated() {
+            XCTAssertGreaterThanOrEqual(frame.width, 541)
+            XCTAssertGreaterThanOrEqual(frame.height, 405)
+            XCTAssertTrue(CGRect(x: 0, y: 44, width: 2048, height: 1286).contains(frame))
+            XCTAssertFalse(frames.prefix(i).contains(where: frame.intersects))
+        }
+
+        // The next drag should also work when two of the neighbors now share a column.
+        windows[0].axRect = Rect(topLeftX: 0, topLeftY: 44, width: 1235, height: 1286)
+        try await resizeWithMouse(windows[0])
+        XCTAssertTrue(finishMouseManipulation())
+        try await workspace.layoutWorkspace()
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .v_tiles([.window(2), .window(3), .window(4)])]))
+        assertEquals(windows[0].appliedFrames.last?.width, 1235)
+        let stack = try windows.dropFirst().map { try XCTUnwrap($0.appliedFrames.last) }
+        assertEquals(stack.map(\.height), [429, 428, 429])
+        assertEquals(stack[0].maxY, stack[1].minY)
+        assertEquals(stack[1].maxY, stack[2].minY)
+        assertEquals(stack[2].maxY, 1330)
+        assertEquals(root.takeAwaySlot(of: away.id)?.index, 1)
+    }
+
+    func testFiveWindowsOpeningTogetherNeedTwoStacks() async throws {
+        useLaptopScreen()
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        let windows = (1 ... 5).map { LayoutTestWindow.new(id: UInt32($0), parent: root, app: $0 == 1 ? .other : .shared) }
+        check(windows[2].focusWindow())
+        let away = AwayWindow(id: 6, share: 0.2, after: [1, 2])
+        root.awayWindows = [away]
+        for window in windows { window.observedMinSize = CGSize(width: 541, height: 405) }
+        try await workspace.layoutWorkspace()
+        // A reserved position blocks one pair. Leave the whole row alone if the other pair cannot solve it.
+        assertEquals(root.children.count, 5)
+        assertEquals(root.takeAwaySlot(of: away.id)?.index, 2)
+        try await workspace.layoutWorkspace()
+        try await workspace.layoutWorkspace()
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .v_tiles([.window(2), .window(3)]), .v_tiles([.window(4), .window(5)])]))
+        assertEquals(workspace.mostRecentWindowRecursive, windows[2])
+        let frames = try windows.map { try XCTUnwrap($0.appliedFrames.last) }
+        for (i, frame) in frames.enumerated() {
+            XCTAssertFalse(frames.prefix(i).contains(where: frame.intersects))
+        }
+        assertEquals(frames.reduce(0) { $0 + $1.width * $1.height }, 2048 * 1286)
+    }
+
+    func testCrowdedColumnStopsPairingOnceTheRemainingRowsFit() async throws {
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        root.changeOrientation(.v)
+        config.gaps.inner = .init(vertical: 8, horizontal: 10)
+        for id in 1 ... 6 {
+            LayoutTestWindow.new(id: UInt32(id), parent: root).observedMinSize = CGSize(width: 955, height: 264)
+        }
+        // Four rows and three gaps fill 1080 points exactly. The first two windows keep their own rows.
+        try await workspace.layoutWorkspace()
+        assertEquals(root.layoutDescription, .v_tiles([.window(1), .window(2), .h_tiles([.window(3), .window(4)]), .h_tiles([.window(5), .window(6)])]))
+    }
+
+    func testSiblingStackPreservesReservedSlotsAndKnownHeightLimits() async throws {
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        let left = LayoutTestWindow.new(id: 1, parent: root, app: .other)
+        let middle = LayoutTestWindow.new(id: 2, parent: root)
+        let right = LayoutTestWindow.new(id: 3, parent: root)
+        for window in [left, middle, right] { window.observedMinSize = CGSize(width: 700, height: 0) }
+        let row = root.layoutDescription
+        root.awayWindows = [AwayWindow(id: 4, share: 0.25, after: [1, 2])]
+        try await workspace.layoutWorkspace()
+        assertEquals(root.layoutDescription, row) // the other pair belongs to different apps
+        assertEquals(root.takeAwaySlot(of: 4)?.index, 2)
+
+        config.gaps = Gaps(inner: .init(vertical: 12, horizontal: 10), outer: .zero)
+        for window in [middle, right] { window.observedMinSize = CGSize(width: 700, height: 540) }
+        try await workspace.layoutWorkspace()
+        assertEquals(root.layoutDescription, row)
+        middle.observedMinSize?.height = 528
+        try await workspace.layoutWorkspace()
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .v_tiles([.window(2), .window(3)])]))
+        let a = try XCTUnwrap(left.appliedFrames.last)
+        let b = try XCTUnwrap(middle.appliedFrames.last)
+        let c = try XCTUnwrap(right.appliedFrames.last)
+        assertEquals(b.minX - a.maxX, 10)
+        assertEquals(c.minY - b.maxY, 12)
+        assertEquals(c.maxY, 1080)
+    }
+
+    func testDraggingPastTwoSiblingMinimumsStacksOnlyOnRelease() async throws {
+        useLaptopScreen()
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        let left = LayoutTestWindow.new(id: 1, parent: root, adaptiveWeight: 966, app: .other)
+        let others = [2, 3].map { LayoutTestWindow.new(id: UInt32($0), parent: root, adaptiveWeight: 541) }
+        for window in others { window.observedMinSize = CGSize(width: 541, height: 0) }
+        let away = AwayWindow(id: 4, share: 0.25, after: [1])
+        root.awayWindows = [away]
+        check(left.focusWindow())
+        try await workspace.layoutWorkspace()
+        left.axRect = Rect(topLeftX: 0, topLeftY: 44, width: 1235, height: 1286)
+        try await resizeWithMouse(left)
+        try await workspace.layoutWorkspace()
+        assertEquals(root.children.count, 3)
+        XCTAssertTrue(finishMouseManipulation())
+        try await workspace.layoutWorkspace()
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .v_tiles([.window(2), .window(3)])]))
+        assertEquals(root.awayWindows, [away])
+        assertEquals(workspace.mostRecentWindowRecursive, left)
+        assertEquals(left.appliedFrames.last?.width, 1235)
+        let frames = try others.map { try XCTUnwrap($0.appliedFrames.last) }
+        assertEquals(frames, [
+            CGRect(x: 1235, y: 44, width: 813, height: 643),
+            CGRect(x: 1235, y: 687, width: 813, height: 643),
+        ])
+    }
+
+    private func constrainedColumn() async throws -> (LayoutTestWindow, LayoutTestWindow, [LayoutTestWindow]) {
+        useLaptopScreen()
         let workspace = focus.workspace
         let root = workspace.rootTilingContainer
         let left = LayoutTestWindow.new(id: 1, parent: root, adaptiveWeight: 1388)
@@ -213,8 +408,11 @@ final class MinimumSizeTest: XCTestCase {
             let frame = try XCTUnwrap(window.appliedFrames.last)
             assertEquals(frame.minX, 1235)
             assertEquals(frame.width, 813)
-            XCTAssertEqual(frame.minY, 44 + CGFloat(i) * 1286 / 3, accuracy: 0.001)
-            XCTAssertEqual(frame.height, 1286 / 3, accuracy: 0.001)
+            let virtual = try XCTUnwrap(window.lastAppliedLayoutVirtualRect)
+            XCTAssertEqual(virtual.minY, 44 + CGFloat(i) * 1286 / 3, accuracy: 0.001)
+            XCTAssertEqual(virtual.height, 1286 / 3, accuracy: 0.001)
+            assertEquals(frame.minY, virtual.minY.rounded())
+            assertEquals(frame.maxY, virtual.maxY.rounded())
         }
     }
 

@@ -65,28 +65,31 @@ class GlobalObserver {
             }
         }
 
-        var pressedOnDesktop = false
+        var press: (id: CGWindowID, point: CGPoint, desktop: Bool)?
         NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { event in
             // Both ends of the click, and now: a drag can end on the desktop, and a close button uncovers it.
-            let isDesktop = isDesktop(at: NSEvent.mouseLocation)
+            let id = CGWindowID(clamping: NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0))
             if event.type == .leftMouseDown {
-                pressedOnDesktop = isDesktop
+                press = (id, mouseLocation, isDesktop(id))
                 return
             }
-            let onDesktop = pressedOnDesktop && isDesktop
+            let onDesktop = press?.desktop == true && isDesktop(id)
+            let start = press
+            press = nil
+            let end = mouseLocation
             runDetached("didActivateApp") {
                 guard let token: RunSessionGuard = .isServerEnabled else { return }
                 resetClosedWindowsCache()
-                try await resetManipulatedWithMouseIfPossible()
-                let mouseLocation = mouseLocation
-                let clickedMonitor = mouseLocation.monitorApproximation
+                if let start { noteReleasedEdge(start.id, from: start.point, to: end) }
+                let clickedMonitor = end.monitorApproximation
                 switch () {
                     case _ where clickedMonitor.activeWorkspace != focus.workspace:
                         try await clickedOnOtherMonitor(clickedMonitor.activeWorkspace, onDesktop: onDesktop, token)
                     // Detect close button clicks for unfocused windows. Yes, kAXUIElementDestroyedNotification is that unreliable
                     //  And trigger new window detection that could be delayed due to mouseDown event
                     default:
-                        runRefreshSession(.globalObserverLeftMouseUp, screenIsDefinitelyUnlocked: true)
+                        let reason: RefreshSessionEvent = currentlyManipulatedWithMouseWindowId == nil ? .globalObserverLeftMouseUp : .resetManipulatedWithMouse
+                        runRefreshSession(reason, screenIsDefinitelyUnlocked: true)
                 }
             }
         }
@@ -114,9 +117,8 @@ class GlobalObserver {
     /// The desktop and its icons are windows below the normal level. By hit shape, not by bounds, so an overlay
     /// that lets clicks through does not count. No Accessibility call; about 0.2 ms.
     @MainActor
-    private static func isDesktop(at point: NSPoint) -> Bool {
-        let id = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
-        let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(id)) as? [[String: Any]]
+    private static func isDesktop(_ id: CGWindowID) -> Bool {
+        let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]]
         return (info?.first?[kCGWindowLayer as String] as? Int).map { $0 < 0 } ?? false
     }
 

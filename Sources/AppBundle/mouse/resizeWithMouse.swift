@@ -25,16 +25,28 @@ func resizedObs(_ obs: AXObserver, ax: AXUIElement, notif: CFString, data: Unsaf
     }
 }
 
-/// Only the global mouse-up monitor cleared the flag, and a global monitor never sees a mouse-up that
-/// went to AeroSpork's own windows or was lost to a lock mid-drag. The window then stayed out of
-/// layout until the next click anywhere. A real drag keeps the button down, so it is never cut short.
+/// A short drag can finish before the app sends its first AX resize notification.
+@MainActor
+func noteReleasedEdge(_ id: CGWindowID, from start: CGPoint, to end: CGPoint) {
+    guard currentlyManipulatedWithMouseWindowId == nil, let window = focus.windowOrNil, window.windowId == id,
+          let rect = window.lastAppliedLayoutPhysicalRect else { return }
+    let horizontal = abs(end.x - start.x) > resizeThreshold && min(abs(start.x - rect.minX), abs(start.x - rect.maxX)) <= resizeThreshold
+    let vertical = abs(end.y - start.y) > resizeThreshold && min(abs(start.y - rect.minY), abs(start.y - rect.maxY)) <= resizeThreshold
+    if horizontal || vertical { currentlyManipulatedWithMouseWindowId = id }
+}
+
 func shouldResetMouseManipulation(flag: Bool, buttonDown: Bool) -> Bool { flag && !buttonDown }
 
+/// Settle during the first refresh after release. The last drag session has finished by then,
+/// and the app can report a newer frame than the last notification delivered with the button down.
 @MainActor
 func resetManipulatedWithMouseIfPossible() async throws {
-    if finishMouseManipulation() {
-        runRefreshSession(.resetManipulatedWithMouse, screenIsDefinitelyUnlocked: true, optimisticallyPreLayoutWorkspaces: true)
+    if let id = currentlyManipulatedWithMouseWindowId, let window = Window.get(byId: id),
+       window.lastAppliedLayoutPhysicalRect != nil, window.nodeWorkspace?.isVisible == true
+    {
+        try await resizeWithMouse(window)
     }
+    _ = finishMouseManipulation()
 }
 
 @MainActor
@@ -45,9 +57,19 @@ func finishMouseManipulation() -> Bool {
             guard let split = node.parent as? TilingContainer, split.layout == .tiles else { continue }
             let (sizes, minimums) = split.splitForResize(in: workspace)
             let axis = split.orientation
-            if split.children.count == 2,
-               let (blocked, _) = zip(split.children, minimums).first(where: { $1 - $0.getWeight(axis) > resizeThreshold }),
-               let column = blocked as? TilingContainer, column.stackIfItFits(across: axis, in: workspace) { continue }
+            if let (blocked, _) = zip(split.children, minimums).first(where: { $0.weightBeforeResizeWithMouse != nil && $1 - $0.getWeight(axis) > resizeThreshold }) {
+                if split.children.count == 2, let column = blocked as? TilingContainer,
+                   column.stackIfItFits(across: axis, in: workspace) { continue }
+                if split.children.count > 2, let index = node.ownIndex, let before = node.weightBeforeResizeWithMouse,
+                   node.getWeight(axis) - before > resizeThreshold
+                {
+                    let siblings = split.children[..<index].contains(blocked) ? split.children[..<index] : split.children[(index + 1)...]
+                    let requested = siblings.reduce(0) { $0 + $1.getWeight(axis) }
+                    let gaps = ResolvedGaps(gaps: config.gaps, monitor: workspace.workspaceMonitor).inner
+                    if requested + resizeThreshold < minimums[siblings.indices].reduce(0, +),
+                       split.stackSiblings(siblings, within: requested - gaps.get(axis).toDouble() / 2, gaps: gaps, in: workspace) { continue }
+                }
+            }
 
             // An impossible size must not reappear when a neighbour closes.
             for (child, size) in zip(split.children, sizes) {
@@ -106,9 +128,11 @@ func resizeWithMouse(_ window: Window) async throws {
              .macosPopupWindowsContainer, .macosHiddenAppsWindowsContainer, .scratchpadContainer:
             return // Nothing to do for floating, or unconventional windows
         case .tilingContainer:
-            guard let rect = try await window.getAxRect() else { return }
+            guard let rect = try await window.getAxRect(), let lastAppliedLayoutRect = window.lastAppliedLayoutPhysicalRect else { return }
+            try checkCancellation()
+            // A title-bar drag can start near a corner. A translation alone moves no divider.
+            guard rect.size != lastAppliedLayoutRect.size || rect.topLeftCorner == lastAppliedLayoutRect.topLeftCorner else { return }
             window.noteCurrentSize(rect.size)
-            guard let lastAppliedLayoutRect = window.lastAppliedLayoutPhysicalRect else { return }
             let (lParent, lOwnIndex) = window.closestParent(hasChildrenInDirection: .left, withLayout: .tiles) ?? (nil, nil)
             let (dParent, dOwnIndex) = window.closestParent(hasChildrenInDirection: .down, withLayout: .tiles) ?? (nil, nil)
             let (uParent, uOwnIndex) = window.closestParent(hasChildrenInDirection: .up, withLayout: .tiles) ?? (nil, nil)

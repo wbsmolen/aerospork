@@ -17,6 +17,17 @@ How to write this file. script/publish-release.sh reads the section of the versi
 
 ## Unreleased
 
+## 1.7.8 (2026-12-26)
+
+This update fixes dividers that snapped back after a quick drag and windows that overlapped when several opened at once.
+
+### Fixed
+
+- AeroSpork now uses the window’s final size even when the app reports it just after you release the mouse.
+- Dividers stay in place when a split falls between two points, including on displays above or to the left of the main screen.
+- When several windows open together, AeroSpork can stack adjacent pairs from the same app if that makes the whole row fit.
+- Dragging a divider past the minimum widths of neighboring windows can now stack them even when they started side by side. Drag back to the starting point before releasing to keep the original arrangement.
+
 ## 1.7.7 (2026-12-26)
 
 You can now make room for a wider window even when its neighbors have reached their minimum width.
