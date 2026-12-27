@@ -22,9 +22,9 @@ final class LayoutTestWindow: Window, CustomStringConvertible {
     var axRect: Rect
 
     @MainActor
-    private init(_ id: UInt32, _ parent: NonLeafTreeNodeObject, _ adaptiveWeight: CGFloat, _ axRect: Rect) {
+    private init(_ id: UInt32, _ parent: NonLeafTreeNodeObject, _ adaptiveWeight: CGFloat, _ axRect: Rect, _ app: TestApp) {
         self.axRect = axRect
-        super.init(id: id, TestApp.shared, lastFloatingSize: nil, parent: parent, adaptiveWeight: adaptiveWeight, index: INDEX_BIND_LAST)
+        super.init(id: id, app, lastFloatingSize: nil, parent: parent, adaptiveWeight: adaptiveWeight, index: INDEX_BIND_LAST)
     }
 
     @discardableResult
@@ -34,9 +34,10 @@ final class LayoutTestWindow: Window, CustomStringConvertible {
         parent: NonLeafTreeNodeObject,
         adaptiveWeight: CGFloat = 1,
         axRect: Rect = Rect(topLeftX: 0, topLeftY: 0, width: 100, height: 100),
+        app: TestApp = .shared,
     ) -> LayoutTestWindow {
-        let window = LayoutTestWindow(id, parent, adaptiveWeight, axRect)
-        TestApp.shared._windows.append(window)
+        let window = LayoutTestWindow(id, parent, adaptiveWeight, axRect, app)
+        app._windows.append(window)
         return window
     }
 

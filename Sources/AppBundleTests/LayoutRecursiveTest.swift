@@ -311,7 +311,9 @@ final class LayoutRecursiveTest: XCTestCase {
 
         try await workspace.layoutWorkspace()
 
-        assertEquals(tiles[0].singleAppliedFrame(), CGRect(x: 1920, y: 0, width: 333.3333333333333, height: 800))
+        assertEquals(tiles[0].lastAppliedLayoutVirtualRect?.width, 1000.0 / 3)
+        assertEquals(tiles[0].singleAppliedFrame(), CGRect(x: 1920, y: 0, width: 333, height: 800))
+        assertEquals(tiles[1].singleAppliedFrame(), CGRect(x: 2253, y: 0, width: 334, height: 800))
         assertEquals(fullscreen.singleAppliedFrame(), CGRect(x: 1920, y: 0, width: 1000, height: 800))
         // Halfway across the left monitor, so halfway across the right one.
         assertEquals(floating.singleAppliedFrame().origin, CGPoint(x: 2420, y: 400))

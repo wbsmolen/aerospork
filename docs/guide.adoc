@@ -494,9 +494,9 @@ for this.
   joins the workspace that the monitor shows, before or after the tile under the pointer, by the half
   of the tile that the pointer is in.
 * *Resize tiles.* Drag an edge of a tiled window. The windows on that side give up or take the space,
-  and the split keeps the new sizes. In a two-way split, a row of windows at their minimum width
-  can block the divider. If the column holds windows of one app and they fit in a single stack,
-  AeroSpork stacks them when you release the mouse. The same works across a row for a height limit.
+  and the split keeps the new sizes. If several windows of one app reach their minimum width,
+  AeroSpork can stack them on that side when you release the mouse. The windows can start beside
+  each other or in a column with a split row. The same works across a row for a height limit.
   Drag back to the starting point before releasing to keep the arrangement. This works in a `tiles`
   container, not in an accordion.
 * *Move a floating window to another monitor.* Drag it there. It joins the workspace of the monitor
@@ -859,6 +859,8 @@ enable-normalization-opposite-orientation-for-nested-containers = false
 
 A new window opens beside the focused window, in the same container. Each new window takes a share
 of that whole row, so a third or fourth window makes every window in the row narrower.
+If their minimum widths no longer fit, AeroSpork can stack two adjacent windows of the same app
+to make room. It keeps their order and leaves space for the configured gaps.
 
 To make a new window share the focused window's tile instead, set:
 

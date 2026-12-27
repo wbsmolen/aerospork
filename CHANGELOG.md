@@ -17,6 +17,12 @@ How to write this file. script/publish-release.sh reads the section of the versi
 
 ## Unreleased
 
+### Fixed
+
+- Tiles that divide the screen unevenly now share the same rounded edge, avoiding one-point overlaps and gaps.
+- Opening a window in a crowded row can stack two adjacent windows of the same app to prevent overlap.
+- Dragging a divider past the minimum widths of neighboring windows can now stack them even when they started side by side.
+
 ## 1.7.7 (2026-12-26)
 
 You can now make room for a wider window even when its neighbors have reached their minimum width.

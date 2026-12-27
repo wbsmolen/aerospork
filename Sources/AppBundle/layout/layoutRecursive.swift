@@ -49,10 +49,14 @@ extension TreeNode {
                         lastAppliedLayoutPhysicalRect = nil
                         window.layoutFullscreen(context)
                     } else {
-                        lastAppliedLayoutPhysicalRect = physicalRect
-                        let tile = CGSize(width: width, height: height)
-                        let size = window.observedMinSize.map { CGSize(width: max(width, $0.width), height: max(height, $0.height)) } ?? tile
-                        window.setAxFrame(size == tile ? point : keptInside(context.monitor.visibleRect, point, size), size)
+                        // AX rounds origins and sizes separately. Round the shared edges first so three
+                        // equal shares of 1286 points occupy 429 + 428 + 429, while weights stay precise.
+                        let origin = CGPoint(x: point.x.rounded(), y: point.y.rounded())
+                        let tile = CGSize(width: max(1, physicalRect.maxX.rounded() - origin.x),
+                                          height: max(1, physicalRect.maxY.rounded() - origin.y))
+                        lastAppliedLayoutPhysicalRect = Rect(topLeftX: origin.x, topLeftY: origin.y, width: tile.width, height: tile.height)
+                        let size = window.observedMinSize.map { CGSize(width: max(tile.width, $0.width), height: max(tile.height, $0.height)) } ?? tile
+                        window.setAxFrame(size == tile ? origin : keptInside(context.monitor.visibleRect, origin, size), size)
                     }
                 }
             case .tilingContainer(let container):
@@ -261,7 +265,23 @@ extension TilingContainer {
         lastLaidOutChildren = members
         let size = orientation == .h ? width : height
         let rawGap = context.resolvedGaps.inner.get(orientation).toDouble()
-        let (sizes, gaps, _) = tileSizes(size, gap: rawGap)
+        var split = tileSizes(size, gap: rawGap)
+        let excess = split.minimums.reduce(0, +) - size
+        if excess > 0, children.count > 2, currentlyManipulatedWithMouseWindowId == nil {
+            // One pair must free enough space for the whole row. Its internal gap disappears too.
+            for i in children.indices.dropLast().reversed() {
+                guard children[i] is Window, children[i + 1] is Window else { continue }
+                let first = split.minimums[i] - split.gaps[i]
+                let second = split.minimums[i + 1] - split.gaps[i + 1]
+                guard first > 0, second > 0 else { continue }
+                let available = first + second + rawGap - excess
+                if stackSiblings(children[i ... i + 1], within: available, gaps: context.resolvedGaps.inner, in: context.workspace) {
+                    split = tileSizes(size, gap: rawGap)
+                    break
+                }
+            }
+        }
+        let (sizes, gaps, _) = split
         for (i, child) in children.enumerated() {
             try await child.layoutRecursive(
                 i == 0 ? point : point.addingOffset(orientation, rawGap / 2),
@@ -278,6 +298,38 @@ extension TilingContainer {
             virtualPoint = virtualPoint.addingOffset(orientation, sizes[i])
             point = point.addingOffset(orientation, sizes[i])
         }
+    }
+
+    /// Keep the order and combined share of adjacent tiles. A previous stack can join a
+    /// blocked drag, but never flatten an accordion, a deeper split or a reserved slot.
+    @MainActor
+    func stackSiblings(_ siblings: ArraySlice<TreeNode>, within available: CGFloat, gaps: ResolvedGaps.Inner, in workspace: Workspace) -> Bool {
+        guard siblings.count >= 2, let rect = lastAppliedLayoutPhysicalRect else { return false }
+        let across = orientation.opposite
+        for case let column as TilingContainer in siblings {
+            guard column.layout == .tiles, column.orientation == across, column.awayWindows.isEmpty,
+                  column.children.allSatisfy({ $0 is Window }) else { return false }
+        }
+        let windows = siblings.flatMap(\.allLeafWindowsRecursive)
+        let space = rect.getDimension(across) - CGFloat(windows.count - 1) * gaps.get(across).toDouble()
+        guard let first = windows.first,
+              windows.allSatisfy({ $0.app === first.app && !$0.isFullscreen && $0.minimumSize(orientation, innerGap: 0) <= available }),
+              windows.reduce(0, { $0 + max(1, $1.minimumSize(across, innerGap: 0)) }) <= space else { return false }
+        if !awayWindows.isEmpty {
+            let sequence = sequenceIncludingAway()
+            guard let start = sequence.firstIndex(where: { $0.node === siblings.first }),
+                  sequence[start ..< start + siblings.count].allSatisfy({ $0.node != nil }) else { return false }
+        }
+        let recent = workspace.mostRecentWindowRecursive
+        let recentInStack = mostRecentWindowRecursive(where: windows.contains)
+        let weight = siblings.reduce(0) { $0 + $1.getWeight(orientation) }
+        let stack = TilingContainer(parent: self, adaptiveWeight: weight, across, .tiles, index: siblings.startIndex)
+        for window in windows { window.bind(to: stack, adaptiveWeight: 1, index: INDEX_BIND_LAST) }
+        for case let column as TilingContainer in siblings { column.unbindFromParent() }
+        lastLaidOutChildren = nil // The same windows still enforce the minimums we just used.
+        recentInStack?.markAsMostRecentChild()
+        recent?.markAsMostRecentChild()
+        return true
     }
 
     @MainActor

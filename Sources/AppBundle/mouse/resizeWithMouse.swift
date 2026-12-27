@@ -45,9 +45,19 @@ func finishMouseManipulation() -> Bool {
             guard let split = node.parent as? TilingContainer, split.layout == .tiles else { continue }
             let (sizes, minimums) = split.splitForResize(in: workspace)
             let axis = split.orientation
-            if split.children.count == 2,
-               let (blocked, _) = zip(split.children, minimums).first(where: { $1 - $0.getWeight(axis) > resizeThreshold }),
-               let column = blocked as? TilingContainer, column.stackIfItFits(across: axis, in: workspace) { continue }
+            if let (blocked, _) = zip(split.children, minimums).first(where: { $0.weightBeforeResizeWithMouse != nil && $1 - $0.getWeight(axis) > resizeThreshold }) {
+                if split.children.count == 2, let column = blocked as? TilingContainer,
+                   column.stackIfItFits(across: axis, in: workspace) { continue }
+                if split.children.count > 2, let index = node.ownIndex, let before = node.weightBeforeResizeWithMouse,
+                   node.getWeight(axis) - before > resizeThreshold
+                {
+                    let siblings = split.children[..<index].contains(blocked) ? split.children[..<index] : split.children[(index + 1)...]
+                    let requested = siblings.reduce(0) { $0 + $1.getWeight(axis) }
+                    let gaps = ResolvedGaps(gaps: config.gaps, monitor: workspace.workspaceMonitor).inner
+                    if requested + resizeThreshold < minimums[siblings.indices].reduce(0, +),
+                       split.stackSiblings(siblings, within: requested - gaps.get(axis).toDouble() / 2, gaps: gaps, in: workspace) { continue }
+                }
+            }
 
             // An impossible size must not reappear when a neighbour closes.
             for (child, size) in zip(split.children, sizes) {
