@@ -859,8 +859,8 @@ enable-normalization-opposite-orientation-for-nested-containers = false
 
 A new window opens beside the focused window, in the same container. Each new window takes a share
 of that whole row, so a third or fourth window makes every window in the row narrower.
-If their minimum widths no longer fit, AeroSpork can stack two adjacent windows of the same app
-to make room. It keeps their order and leaves space for the configured gaps.
+If their minimum widths no longer fit, AeroSpork can stack adjacent pairs of windows from the same app
+to make room. It does this only when the whole row will fit, preserving window order and gaps.
 
 To make a new window share the focused window's tile instead, set:
 

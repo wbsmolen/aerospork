@@ -140,10 +140,29 @@ final class LayoutRecursiveTest: XCTestCase {
         }
     }
 
-    /// The weight write-back converges in one pass, so laying out an unchanged tree twice lands on
-    /// the same frames -- but only to within floating-point noise: `delta` is spread as
-    /// `(size - sum) / count`, and `count * delta` doesn't re-sum to `size - sum` exactly, so the
-    /// second pass wobbles by ~1 ULP. Anything bigger than a millipixel is real drift.
+    func testLeadingEdgeOnLeftDisplayKeepsTheReleasedPosition() async throws {
+        let left = Rect(topLeftX: -1777, topLeftY: 0, width: 1777, height: 1189)
+        testMonitors.append(MonitorImpl(monitorAppKitNsScreenScreensId: 2, name: "Left", rect: left, visibleRect: left))
+        let workspace = Workspace.get(byName: "on-left")
+        assertTrue(testMonitors[1].setActiveWorkspace(workspace))
+        let windows = (1 ... 6).map { LayoutTestWindow.new(id: UInt32($0), parent: workspace.rootTilingContainer) }
+        let tile = windows[3]
+        assertTrue(tile.focusWindow())
+        try await workspace.layoutWorkspace()
+
+        // The middle edge is exactly -888.5 before rounding. Three neighbours share the 41 points.
+        let frame = tile.singleAppliedFrame()
+        let end = frame.minX + 41
+        tile.axRect = Rect(topLeftX: end, topLeftY: 0, width: frame.width - 41, height: frame.height)
+        noteReleasedEdge(tile.windowId, from: frame.origin, to: CGPoint(x: end, y: 0))
+        try await resetManipulatedWithMouseIfPossible()
+        for _ in 0 ..< 3 {
+            try await workspace.layoutWorkspace()
+            assertEquals(windows[2].appliedFrames.last?.maxX, end)
+            assertEquals(tile.appliedFrames.last?.minX, end)
+        }
+    }
+
     func testLayoutIsIdempotent() async throws {
         config.gaps = Gaps(inner: .init(vertical: 7, horizontal: 13), outer: .init(left: 5, bottom: 5, top: 5, right: 5))
         let workspace = focus.workspace

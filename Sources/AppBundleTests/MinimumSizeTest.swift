@@ -254,6 +254,43 @@ final class MinimumSizeTest: XCTestCase {
         assertEquals(root.takeAwaySlot(of: away.id)?.index, 1)
     }
 
+    func testFiveWindowsOpeningTogetherNeedTwoStacks() async throws {
+        useLaptopScreen()
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        let windows = (1 ... 5).map { LayoutTestWindow.new(id: UInt32($0), parent: root, app: $0 == 1 ? .other : .shared) }
+        check(windows[2].focusWindow())
+        let away = AwayWindow(id: 6, share: 0.2, after: [1, 2])
+        root.awayWindows = [away]
+        for window in windows { window.observedMinSize = CGSize(width: 541, height: 405) }
+        try await workspace.layoutWorkspace()
+        // A reserved position blocks one pair. Leave the whole row alone if the other pair cannot solve it.
+        assertEquals(root.children.count, 5)
+        assertEquals(root.takeAwaySlot(of: away.id)?.index, 2)
+        try await workspace.layoutWorkspace()
+        try await workspace.layoutWorkspace()
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .v_tiles([.window(2), .window(3)]), .v_tiles([.window(4), .window(5)])]))
+        assertEquals(workspace.mostRecentWindowRecursive, windows[2])
+        let frames = try windows.map { try XCTUnwrap($0.appliedFrames.last) }
+        for (i, frame) in frames.enumerated() {
+            XCTAssertFalse(frames.prefix(i).contains(where: frame.intersects))
+        }
+        assertEquals(frames.reduce(0) { $0 + $1.width * $1.height }, 2048 * 1286)
+    }
+
+    func testCrowdedColumnStopsPairingOnceTheRemainingRowsFit() async throws {
+        let workspace = focus.workspace
+        let root = workspace.rootTilingContainer
+        root.changeOrientation(.v)
+        config.gaps.inner = .init(vertical: 8, horizontal: 10)
+        for id in 1 ... 6 {
+            LayoutTestWindow.new(id: UInt32(id), parent: root).observedMinSize = CGSize(width: 955, height: 264)
+        }
+        // Four rows and three gaps fill 1080 points exactly. The first two windows keep their own rows.
+        try await workspace.layoutWorkspace()
+        assertEquals(root.layoutDescription, .v_tiles([.window(1), .window(2), .h_tiles([.window(3), .window(4)]), .h_tiles([.window(5), .window(6)])]))
+    }
+
     func testSiblingStackPreservesReservedSlotsAndKnownHeightLimits() async throws {
         let workspace = focus.workspace
         let root = workspace.rootTilingContainer
